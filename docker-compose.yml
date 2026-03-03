@@ -10,7 +10,7 @@ services:
         condition: service_healthy
     networks:
       - euprava-network
-        
+
   sso-service:
     build: ./backend/sso-auth
     container_name: sso-service
@@ -55,10 +55,17 @@ services:
       - euprava-network
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     container_name: frontend
     ports:
-      - "3000:80"
+      - "5173:5173"
+    environment:
+      VITE_API_URL: "http://localhost:8002"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
     depends_on:
       mup-service:
         condition: service_started
@@ -68,7 +75,6 @@ services:
         condition: service_started
     networks:
       - euprava-network
-
 
 volumes:
   postgres_data:
