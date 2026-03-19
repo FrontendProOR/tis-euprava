@@ -13,16 +13,20 @@ type updateStatusDTO struct {
 }
 
 // /api/requests/{id}/status -> PATCH
-func UpdateRequestStatus(svc *service.RequestService) http.HandlerFunc {
+// CITIZEN može samo REJECT sopstvene zahteve
+// MUP_OFFICER može bilo šta
+func UpdateRequestStatus(svc *service.RequestService, citizenSvc *service.CitizenService, certSvc *service.CertificateService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		userID := r.Header.Get(AuthHeaderUserID)
+		role := r.Header.Get(AuthHeaderRole)
 
 		if r.Method != http.MethodPatch {
-			w.WriteHeader(http.StatusMethodNotAllowed)
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 
 		if !strings.HasSuffix(r.URL.Path, "/status") {
-			w.WriteHeader(http.StatusNotFound)
+			writeError(w, http.StatusNotFound, "not found")
 			return
 		}
 
@@ -30,18 +34,47 @@ func UpdateRequestStatus(svc *service.RequestService) http.HandlerFunc {
 
 		var dto updateStatusDTO
 		if err := json.NewDecoder(r.Body).Decode(&dto); err != nil {
-			http.Error(w, "invalid json", http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, "invalid json")
 			return
+		}
+
+		// Za CITIZEN -> samo REJECTED i samo sopstveni zahtevi
+		if role == "CITIZEN" {
+			if dto.Status != "REJECTED" {
+				writeError(w, http.StatusForbidden, "citizens can only reject their own requests")
+				return
+			}
+
+			citizen, err := citizenSvc.GetByUserID(userID)
+			if err != nil {
+				writeError(w, http.StatusForbidden, "forbidden")
+				return
+			}
+
+			// Provera da zahtev pripada ovom građaninu
+			req, err := svc.GetByID(id)
+			if err != nil {
+				writeError(w, http.StatusNotFound, "request not found")
+				return
+			}
+			if req.CitizenID != citizen.ID {
+				writeError(w, http.StatusForbidden, "cannot modify someone else's request")
+				return
+			}
 		}
 
 		processedAt, err := svc.UpdateStatus(id, dto.Status)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		// Ako je zahtev ODOBREN, odmah generiši sertifikat
+		if dto.Status == "APPROVED" || dto.Status == "ODOBREN" {
+			_, _ = certSvc.GenerateCertificate(id) // generiši ali ignoriši grešku ako je već genisan
+		}
+
+		writeJSON(w, http.StatusOK, map[string]any{
 			"id":          id,
 			"status":      dto.Status,
 			"processedAt": processedAt,

@@ -2,16 +2,19 @@ package service
 
 import (
 	"strings"
+	"time"
 
 	"tis-euprava/sso-auth/internal/domain"
+	"tis-euprava/sso-auth/internal/repository"
 )
 
 type SSOService struct {
-	tokens *TokenService
+	tokens   *TokenService
+	sessions repository.SessionRepository
 }
 
-func NewSSOService(tokens *TokenService) *SSOService {
-	return &SSOService{tokens: tokens}
+func NewSSOService(tokens *TokenService, sessions repository.SessionRepository) *SSOService {
+	return &SSOService{tokens: tokens, sessions: sessions}
 }
 
 func (s *SSOService) ValidateBearer(authHeader string) (map[string]any, error) {
@@ -20,7 +23,25 @@ func (s *SSOService) ValidateBearer(authHeader string) (map[string]any, error) {
 		return nil, ErrInvalidToken
 	}
 	raw := strings.TrimPrefix(authHeader, "Bearer ")
-	return s.tokens.ParseAccessToken(raw)
+
+	// first parse token to validate signature and extract claims
+	claims, err := s.tokens.ParseAccessToken(raw)
+	if err != nil {
+		return nil, err
+	}
+
+	// if session id claim is present, ensure session is still active
+	if sid, ok := claims["sid"].(string); ok && sid != "" {
+		sess, err := s.sessions.FindByID(sid)
+		if err != nil {
+			return nil, ErrInvalidToken
+		}
+		if sess.RevokedAt != nil || time.Now().After(sess.ExpiresAt) {
+			return nil, ErrInvalidToken
+		}
+	}
+
+	return claims, nil
 }
 
 // convenience (optional for future)

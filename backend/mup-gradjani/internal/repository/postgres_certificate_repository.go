@@ -50,9 +50,54 @@ func (r *PostgresCertificateRepository) FindByRequestID(requestID string) (*doma
 	`, requestID).Scan(&c.ID, &c.RequestID, &c.IssuedAt, &c.PDF)
 
 	if err != nil {
-		// bitno: prosledi sql.ErrNoRows gore (service ga često posebno tretira)
 		return nil, err
 	}
 
 	return &c, nil
+}
+
+func (r *PostgresCertificateRepository) ListByCitizenID(citizenID string) ([]*domain.ElectronicCertificate, error) {
+	rows, err := r.db.Query(`
+		SELECT c.id, c.request_id, c.issued_at
+		FROM certificates c
+		JOIN service_requests sr ON sr.id = c.request_id
+		WHERE sr.citizen_id = $1
+		ORDER BY c.issued_at DESC
+	`, citizenID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []*domain.ElectronicCertificate
+	for rows.Next() {
+		var c domain.ElectronicCertificate
+		if err := rows.Scan(&c.ID, &c.RequestID, &c.IssuedAt); err != nil {
+			return nil, err
+		}
+		list = append(list, &c)
+	}
+	return list, rows.Err()
+}
+
+func (r *PostgresCertificateRepository) ListAll() ([]*domain.ElectronicCertificate, error) {
+	rows, err := r.db.Query(`
+		SELECT id, request_id, issued_at
+		FROM certificates
+		ORDER BY issued_at DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var list []*domain.ElectronicCertificate
+	for rows.Next() {
+		var c domain.ElectronicCertificate
+		if err := rows.Scan(&c.ID, &c.RequestID, &c.IssuedAt); err != nil {
+			return nil, err
+		}
+		list = append(list, &c)
+	}
+	return list, rows.Err()
 }

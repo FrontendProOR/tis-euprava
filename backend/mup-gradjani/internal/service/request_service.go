@@ -1,6 +1,7 @@
 package service
 
 import (
+	"database/sql"
 	"errors"
 	"time"
 
@@ -16,14 +17,20 @@ var (
 )
 
 type RequestService struct {
-	repo repository.RequestRepository
+	repo         repository.RequestRepository
+	paymentsRepo repository.PaymentRepository
+	apptRepo     repository.AppointmentRepository
 }
 
-func NewRequestService(repo repository.RequestRepository) *RequestService {
-	return &RequestService{repo: repo}
+func NewRequestService(repo repository.RequestRepository, paymentsRepo repository.PaymentRepository, apptRepo repository.AppointmentRepository) *RequestService {
+	return &RequestService{repo: repo, paymentsRepo: paymentsRepo, apptRepo: apptRepo}
 }
 
 func (s *RequestService) CreateRequest(citizenID string, reqType string) (*domain.ServiceRequest, error) {
+	if _, ok := FeeForRequestType(reqType); !ok {
+		return nil, errors.New("unsupported request type")
+	}
+
 	req := &domain.ServiceRequest{
 		ID:          uuid.NewString(),
 		CitizenID:   citizenID,
@@ -67,6 +74,11 @@ func normalizeStatus(status string) domain.RequestStatus {
 }
 
 func (s *RequestService) UpdateStatus(id string, status string) (*time.Time, error) {
+	current, err := s.repo.FindByID(id)
+	if err != nil {
+		return nil, ErrNotFound
+	}
+
 	newStatus := normalizeStatus(status)
 
 	// dozvoljavamo ova 3 kroz PATCH:
@@ -78,8 +90,34 @@ func (s *RequestService) UpdateStatus(id string, status string) (*time.Time, err
 		return nil, ErrInvalidStatus
 	}
 
-	err := s.repo.UpdateStatus(id, newStatus)
+	switch newStatus {
+	case domain.RequestInProcess:
+		if current.Status != domain.RequestSubmitted {
+			return nil, errors.New("only SUBMITTED request can move to IN_PROCESS")
+		}
+	case domain.RequestApproved:
+		if current.Status == domain.RequestRejected {
+			return nil, errors.New("rejected request cannot be approved")
+		}
+		payment, payErr := s.paymentsRepo.FindByRequestID(id)
+		if payErr != nil || payment == nil || payment.Status != domain.PaymentPaid {
+			return nil, errors.New("request must be paid before approval")
+		}
+		appointment, apptErr := s.apptRepo.FindByRequestID(id)
+		if apptErr != nil || appointment == nil || appointment.Status == domain.AppointmentCancelled {
+			return nil, errors.New("request must have active appointment before approval")
+		}
+	case domain.RequestRejected:
+		if current.Status == domain.RequestApproved {
+			return nil, errors.New("approved request cannot be rejected")
+		}
+	}
+
+	err = s.repo.UpdateStatus(id, newStatus)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, ErrNotFound
 	}
 

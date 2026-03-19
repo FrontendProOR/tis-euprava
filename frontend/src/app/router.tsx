@@ -1,10 +1,42 @@
-import { createBrowserRouter } from 'react-router-dom'
-// import LoginPage from '../auth/pages/LoginPage'
-// import CitizenDashboard from '../citizen/pages/CitizenDashboard'
-// import AdminDashboard from '../admin/pages/AdminDashboard'
+﻿import { createBrowserRouter, Navigate } from 'react-router-dom'
+import LoginPage from '../auth/pages/LoginPage'
+import RegisterPage from '../auth/pages/RegisterPage'
+import ProtectedRoute from '../auth/components/ProtectedRoute'
+import Layout from '../components/Layout'
+
+import Dashboard from '../pages/Dashboard'
+import ProfilePage from '../pages/ProfilePage'
+import Citizens from '../pages/Citizens'
+import Requests from '../pages/Requests'
+import Appointments from '../pages/Appointments'
+import Payments from '../pages/Payments'
+import Certificates from '../pages/Certificates'
+import RequestDetails from '../pages/RequestDetails'
+
+// ZZS pages (placeholder)
+import AnalyticsPage from '../admin/pages/AnalyticsPage'
 
 export const router = createBrowserRouter([
-//   { path: '/', element: <LoginPage /> },
-//   { path: '/citizen', element: <CitizenDashboard /> },
-//   { path: '/admin', element: <AdminDashboard /> },
+  { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
+  {
+    path: '/',
+    element: <ProtectedRoute />,
+    children: [
+      { path: '/', element: <Layout />, 
+        children: [
+          { index: true, element: <Dashboard /> },
+          { path: 'profile', element: <ProfilePage /> },
+          { path: 'citizens', element: <Citizens /> },
+          { path: 'requests', element: <Requests /> },
+          { path: 'requests/:id', element: <RequestDetails /> },
+          { path: 'appointments', element: <Appointments /> },
+          { path: 'payments', element: <Payments /> },
+          { path: 'certificates', element: <Certificates /> },
+          { path: 'zzs/analytics', element: <AnalyticsPage /> },
+          { path: '*', element: <Navigate to='/' replace /> },
+        ]
+      },
+    ],
+  },
 ])

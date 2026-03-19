@@ -23,6 +23,18 @@ func (r *PostgresSessionRepository) Create(session *domain.Session) error {
 	return err
 }
 
+func (r *PostgresSessionRepository) FindByID(id string) (*domain.Session, error) {
+	var s domain.Session
+	err := r.db.QueryRow(`
+		SELECT id, user_id, refresh_token_hash, expires_at, created_at, revoked_at
+		FROM sessions
+		WHERE id = $1
+	`, id).Scan(
+		&s.ID, &s.UserID, &s.RefreshTokenHash, &s.ExpiresAt, &s.CreatedAt, &s.RevokedAt,
+	)
+	return &s, err
+}
+
 func (r *PostgresSessionRepository) FindByRefreshHash(refreshHash string) (*domain.Session, error) {
 	var s domain.Session
 	err := r.db.QueryRow(`

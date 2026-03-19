@@ -24,67 +24,92 @@ type requestResponse struct {
 }
 
 // /api/requests  -> GET, POST
-func Requests(svc *service.RequestService) http.HandlerFunc {
+func Requests(svc *service.RequestService, citizenSvc *service.CitizenService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		userID := r.Header.Get(AuthHeaderUserID)
+		role := r.Header.Get(AuthHeaderRole)
 
 		switch r.Method {
 
 		case http.MethodPost:
 			var dto createRequestDTO
 			if err := json.NewDecoder(r.Body).Decode(&dto); err != nil {
-				http.Error(w, "invalid json", http.StatusBadRequest)
+				writeError(w, http.StatusBadRequest, "invalid json")
 				return
+			}
+
+			if role == "CITIZEN" {
+				citizen, err := citizenSvc.GetByUserID(userID)
+				if err != nil {
+					writeError(w, http.StatusForbidden, "forbidden")
+					return
+				}
+				dto.CitizenID = citizen.ID
 			}
 
 			req, err := svc.CreateRequest(dto.CitizenID, dto.Type)
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
-
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusCreated)
-			_ = json.NewEncoder(w).Encode(req)
+			writeJSON(w, http.StatusCreated, req)
 			return
 
 		case http.MethodGet:
-			list, err := svc.GetAll()
+			var (
+				list any
+				err  error
+			)
+			if role == "CITIZEN" {
+				citizen, citizenErr := citizenSvc.GetByUserID(userID)
+				if citizenErr != nil {
+					writeError(w, http.StatusForbidden, "forbidden")
+					return
+				}
+				list, err = svc.GetAllByCitizen(citizen.ID)
+			} else {
+				list, err = svc.GetAll()
+			}
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
-
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(list)
+			writeJSON(w, http.StatusOK, list)
 			return
 
 		default:
-			w.WriteHeader(http.StatusMethodNotAllowed)
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		}
 	}
 }
 
 // /api/requests/{id} -> GET
-func RequestByID(svc *service.RequestService) http.HandlerFunc {
+func RequestByID(svc *service.RequestService, citizenSvc *service.CitizenService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
-			w.WriteHeader(http.StatusMethodNotAllowed)
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 
 		id := strings.TrimPrefix(r.URL.Path, "/api/requests/")
 		if id == "" || strings.Contains(id, "/") {
-			http.Error(w, "invalid id", http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, "invalid id")
 			return
 		}
 
 		req, err := svc.GetByID(id)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusNotFound)
+			writeError(w, http.StatusNotFound, err.Error())
 			return
 		}
 
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(req)
+		if r.Header.Get(AuthHeaderRole) == "CITIZEN" {
+			citizen, err := citizenSvc.GetByUserID(r.Header.Get(AuthHeaderUserID))
+			if err != nil || req.CitizenID != citizen.ID {
+				writeError(w, http.StatusForbidden, "forbidden")
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, req)
 	}
 }

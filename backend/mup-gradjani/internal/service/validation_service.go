@@ -24,14 +24,15 @@ func (v *ValidationService) ValidateCitizen(c *domain.Citizen) error {
 		return errors.New("citizen is nil")
 	}
 	c.JMBG = strings.TrimSpace(c.JMBG)
+	c.UserID = strings.TrimSpace(c.UserID)
 	c.FirstName = strings.TrimSpace(c.FirstName)
 	c.LastName = strings.TrimSpace(c.LastName)
 
+	if c.UserID == "" {
+		return errors.New("userId is required")
+	}
 	if !jmbgRe.MatchString(c.JMBG) {
 		return errors.New("jmbg must be 13 digits")
-	}
-	if c.FirstName == "" || c.LastName == "" {
-		return errors.New("firstName and lastName are required")
 	}
 	if c.DateOfBirth.IsZero() {
 		return errors.New("dateOfBirth is required")

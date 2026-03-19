@@ -11,18 +11,19 @@ type logoutReq struct {
 
 func Logout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
 	var req logoutReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "bad json")
 		return
 	}
 
 	if err := Auth.Logout(req.RefreshToken); err != nil {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
+		status, msg := mapAuthError(err, http.StatusUnauthorized)
+		writeError(w, status, msg)
 		return
 	}
 
@@ -32,7 +33,7 @@ func Logout(w http.ResponseWriter, r *http.Request) {
 func Me(w http.ResponseWriter, r *http.Request) {
 	claims, err := SSO.ValidateBearer(r.Header.Get("Authorization"))
 	if err != nil {
-		http.Error(w, "invalid token", http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "invalid token")
 		return
 	}
 	writeJSON(w, map[string]any{
@@ -44,11 +45,6 @@ func Me(w http.ResponseWriter, r *http.Request) {
 
 func Health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"status": "ok"})
-}
-
-func writeJSON(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(v)
 }
 
 func WithCORS(next http.Handler) http.Handler {

@@ -15,10 +15,11 @@ import (
 )
 
 var (
-	ErrUsernameExists    = errors.New("username already exists")
-	ErrBadCredentials    = errors.New("bad credentials")
-	ErrUserInactive      = errors.New("user inactive")
-	ErrInvalidRefresh    = errors.New("invalid refresh token")
+	ErrUsernameExists = errors.New("username already exists")
+	ErrEmailExists    = errors.New("email already exists")
+	ErrBadCredentials = errors.New("bad credentials")
+	ErrUserInactive   = errors.New("user inactive")
+	ErrInvalidRefresh = errors.New("invalid refresh token")
 )
 
 type AuthService struct {
@@ -32,13 +33,25 @@ func NewAuthService(cfg *config.Config, users repository.UserRepository, session
 	return &AuthService{cfg: cfg, users: users, sessions: sessions, tokens: tokens}
 }
 
-func (s *AuthService) Register(username, password string, role domain.Role) (*domain.User, error) {
+func (s *AuthService) Register(email, username, password, firstName, lastName string, role domain.Role) (*domain.User, error) {
+	email = strings.TrimSpace(strings.ToLower(email))
 	username = strings.TrimSpace(strings.ToLower(username))
 	if username == "" || password == "" {
 		return nil, ErrBadCredentials
 	}
+	if email == "" {
+		return nil, ErrBadCredentials
+	}
 
-	exists, err := s.users.ExistsByUsername(username)
+	exists, err := s.users.ExistsByEmail(email)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, ErrEmailExists
+	}
+
+	exists, err = s.users.ExistsByUsername(username)
 	if err != nil {
 		return nil, err
 	}
@@ -52,11 +65,15 @@ func (s *AuthService) Register(username, password string, role domain.Role) (*do
 	}
 
 	u := &domain.User{
-		ID:           uuid.NewString(),
-		Username:     username,
-		PasswordHash: string(hash),
-		Role:         role,
-		Active:       true,
+		ID:            uuid.NewString(),
+		Email:         email,
+		Username:      username,
+		PasswordHash:  string(hash),
+		FirstName:     strings.TrimSpace(firstName),
+		LastName:      strings.TrimSpace(lastName),
+		Role:          role,
+		Active:        true,
+		EmailVerified: true,
 	}
 
 	if err := s.users.Create(u); err != nil {
@@ -68,7 +85,13 @@ func (s *AuthService) Register(username, password string, role domain.Role) (*do
 func (s *AuthService) Login(username, password, userAgent, ip string) (domain.TokenPair, *domain.User, error) {
 	username = strings.TrimSpace(strings.ToLower(username))
 
-	u, err := s.users.FindByUsername(username)
+	var u *domain.User
+	var err error
+	if strings.Contains(username, "@") {
+		u, err = s.users.FindByEmail(username)
+	} else {
+		u, err = s.users.FindByUsername(username)
+	}
 	if err != nil {
 		return domain.TokenPair{}, nil, ErrBadCredentials
 	}
@@ -80,11 +103,7 @@ func (s *AuthService) Login(username, password, userAgent, ip string) (domain.To
 		return domain.TokenPair{}, nil, ErrBadCredentials
 	}
 
-	access, exp, err := s.tokens.SignAccessToken(u)
-	if err != nil {
-		return domain.TokenPair{}, nil, err
-	}
-
+	// create session first so we have the ID for the token
 	refresh := s.tokens.NewRefreshToken()
 	refreshHash := s.tokens.HashRefreshToken(refresh)
 
@@ -96,6 +115,12 @@ func (s *AuthService) Login(username, password, userAgent, ip string) (domain.To
 	}
 
 	if err := s.sessions.Create(session); err != nil {
+		return domain.TokenPair{}, nil, err
+	}
+
+	// now sign token with session ID
+	access, exp, err := s.tokens.SignAccessToken(u, session.ID)
+	if err != nil {
 		return domain.TokenPair{}, nil, err
 	}
 
@@ -125,11 +150,6 @@ func (s *AuthService) Refresh(refreshToken string) (domain.TokenPair, error) {
 		return domain.TokenPair{}, ErrUserInactive
 	}
 
-	access, exp, err := s.tokens.SignAccessToken(u)
-	if err != nil {
-		return domain.TokenPair{}, err
-	}
-
 	// rotate refresh: revoke old and create new
 	_ = s.sessions.RevokeByID(sess.ID)
 
@@ -147,13 +167,17 @@ func (s *AuthService) Refresh(refreshToken string) (domain.TokenPair, error) {
 		return domain.TokenPair{}, err
 	}
 
+	access, exp, err := s.tokens.SignAccessToken(u, newSess.ID)
+	if err != nil {
+		return domain.TokenPair{}, err
+	}
+
 	return domain.TokenPair{
 		AccessToken:  access,
 		RefreshToken: newRefresh,
 		ExpiresAt:    exp,
 	}, nil
 }
-
 func (s *AuthService) Logout(refreshToken string) error {
 	refreshHash := s.tokens.HashRefreshToken(strings.TrimSpace(refreshToken))
 	return s.sessions.RevokeByRefreshHash(refreshHash)

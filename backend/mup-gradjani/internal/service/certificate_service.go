@@ -16,10 +16,11 @@ type CertificateService struct {
 	certs    repository.CertificateRepository
 	requests repository.RequestRepository
 	payments repository.PaymentRepository
+	citizens repository.CitizenRepository
 }
 
-func NewCertificateService(certs repository.CertificateRepository, reqs repository.RequestRepository, pays repository.PaymentRepository) *CertificateService {
-	return &CertificateService{certs: certs, requests: reqs, payments: pays}
+func NewCertificateService(certs repository.CertificateRepository, reqs repository.RequestRepository, pays repository.PaymentRepository, citizens repository.CitizenRepository) *CertificateService {
+	return &CertificateService{certs: certs, requests: reqs, payments: pays, citizens: citizens}
 }
 
 // GenerateCertificate creates (or returns existing) certificate PDF for a request.
@@ -43,6 +44,15 @@ func (s *CertificateService) GenerateCertificate(requestID string) ([]byte, erro
 		return nil, errors.New("payment must be PAID")
 	}
 
+	citizen, err := s.citizens.FindByID(req.CitizenID)
+	fullName := req.CitizenID
+	if err == nil && citizen != nil {
+		fullName = strings.TrimSpace(citizen.FirstName + " " + citizen.LastName)
+		if fullName == "" {
+			fullName = req.CitizenID
+		}
+	}
+
 	// if exists, return it
 	if existing, err := s.certs.FindByRequestID(requestID); err == nil && existing != nil {
 		return existing.PDF, nil
@@ -57,7 +67,7 @@ func (s *CertificateService) GenerateCertificate(requestID string) ([]byte, erro
 		"",
 		"ELEKTRONSKO UVERENJE",
 		"",
-		"Ime i prezime: " + req.CitizenID, // ako nemaš ime, OK je i citizenID
+		"Ime i prezime: " + fullName,
 		"Vrsta zahteva: " + req.Type,
 		"Status zahteva: " + string(req.Status),
 		"",
@@ -78,6 +88,14 @@ func (s *CertificateService) GenerateCertificate(requestID string) ([]byte, erro
 		return nil, err
 	}
 	return pdf, nil
+}
+
+func (s *CertificateService) ListByCitizenID(citizenID string) ([]*domain.ElectronicCertificate, error) {
+	return s.certs.ListByCitizenID(citizenID)
+}
+
+func (s *CertificateService) ListAll() ([]*domain.ElectronicCertificate, error) {
+	return s.certs.ListAll()
 }
 
 // buildMinimalPDF creates a simple, valid PDF with Helvetica text only.

@@ -2,7 +2,6 @@ package repository
 
 import (
 	"database/sql"
-	"encoding/json"
 
 	"tis-euprava/mup-gradjani/internal/domain"
 )
@@ -16,24 +15,24 @@ func NewPostgresCitizenRepository(db *sql.DB) *PostgresCitizenRepository {
 }
 
 func (r *PostgresCitizenRepository) Create(c *domain.Citizen) error {
-	addressJSON, _ := json.Marshal(c.Address)
-
 	query := `
 		INSERT INTO citizens
-		(id, jmbg, first_name, last_name, date_of_birth, email, phone_number, address, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+		(id, user_id, jmbg, date_of_birth, phone_number, street, number, city, postal_code, municipality, created_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
 	`
 
 	_, err := r.db.Exec(
 		query,
 		c.ID,
+		c.UserID,
 		c.JMBG,
-		c.FirstName,
-		c.LastName,
 		c.DateOfBirth,
-		c.Email,
 		c.PhoneNumber,
-		addressJSON,
+		c.Address.Street,
+		c.Address.Number,
+		c.Address.City,
+		c.Address.PostalCode,
+		c.Address.Municipality,
 		c.CreatedAt,
 	)
 
@@ -42,64 +41,108 @@ func (r *PostgresCitizenRepository) Create(c *domain.Citizen) error {
 
 func (r *PostgresCitizenRepository) FindByID(id string) (*domain.Citizen, error) {
 	var c domain.Citizen
-	var addressJSON []byte
 
 	query := `
-		SELECT id, jmbg, first_name, last_name, date_of_birth,
-		       email, phone_number, address, created_at
-		FROM citizens WHERE id = $1
+		SELECT c.id, c.user_id, c.jmbg, u.first_name, u.last_name, c.date_of_birth,
+		       u.email, c.phone_number, c.street, c.number, c.city, c.postal_code, c.municipality, c.created_at
+		FROM citizens c
+		JOIN users u ON u.id = c.user_id
+		WHERE c.id = $1
 	`
 
 	err := r.db.QueryRow(query, id).Scan(
 		&c.ID,
+		&c.UserID,
 		&c.JMBG,
 		&c.FirstName,
 		&c.LastName,
 		&c.DateOfBirth,
 		&c.Email,
 		&c.PhoneNumber,
-		&addressJSON,
+		&c.Address.Street,
+		&c.Address.Number,
+		&c.Address.City,
+		&c.Address.PostalCode,
+		&c.Address.Municipality,
+		&c.CreatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func (r *PostgresCitizenRepository) FindByUserID(userID string) (*domain.Citizen, error) {
+	var c domain.Citizen
+
+	query := `
+		SELECT c.id, c.user_id, c.jmbg, u.first_name, u.last_name, c.date_of_birth,
+		       u.email, c.phone_number, c.street, c.number, c.city, c.postal_code, c.municipality, c.created_at
+		FROM citizens c
+		JOIN users u ON u.id = c.user_id
+		WHERE c.user_id = $1
+	`
+
+	err := r.db.QueryRow(query, userID).Scan(
+		&c.ID,
+		&c.UserID,
+		&c.JMBG,
+		&c.FirstName,
+		&c.LastName,
+		&c.DateOfBirth,
+		&c.Email,
+		&c.PhoneNumber,
+		&c.Address.Street,
+		&c.Address.Number,
+		&c.Address.City,
+		&c.Address.PostalCode,
+		&c.Address.Municipality,
 		&c.CreatedAt,
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	_ = json.Unmarshal(addressJSON, &c.Address)
 	return &c, nil
 }
 
 func (r *PostgresCitizenRepository) FindByJMBG(jmbg string) (*domain.Citizen, error) {
 	var c domain.Citizen
-	var addressJSON []byte
 
-	query := `SELECT id, jmbg, first_name, last_name, date_of_birth,
-	          email, phone_number, address, created_at
-	          FROM citizens WHERE jmbg = $1`
+	query := `SELECT c.id, c.user_id, c.jmbg, u.first_name, u.last_name, c.date_of_birth,
+	          u.email, c.phone_number, c.street, c.number, c.city, c.postal_code, c.municipality, c.created_at
+	          FROM citizens c
+	          JOIN users u ON u.id = c.user_id
+	          WHERE c.jmbg = $1`
 
 	err := r.db.QueryRow(query, jmbg).Scan(
 		&c.ID,
+		&c.UserID,
 		&c.JMBG,
 		&c.FirstName,
 		&c.LastName,
 		&c.DateOfBirth,
 		&c.Email,
 		&c.PhoneNumber,
-		&addressJSON,
+		&c.Address.Street,
+		&c.Address.Number,
+		&c.Address.City,
+		&c.Address.PostalCode,
+		&c.Address.Municipality,
 		&c.CreatedAt,
 	)
 	if err != nil {
 		return nil, err
 	}
-
-	_ = json.Unmarshal(addressJSON, &c.Address)
 	return &c, nil
 }
 
 func (r *PostgresCitizenRepository) List() ([]domain.Citizen, error) {
 	rows, err := r.db.Query(`
-		SELECT id, jmbg, first_name, last_name, date_of_birth, email, phone_number, address, created_at
-		FROM citizens
+		SELECT c.id, c.user_id, c.jmbg, u.first_name, u.last_name, c.date_of_birth, u.email,
+		       c.phone_number, c.street, c.number, c.city, c.postal_code, c.municipality, c.created_at
+		FROM citizens c
+		JOIN users u ON u.id = c.user_id
 		ORDER BY created_at DESC
 	`)
 	if err != nil {
@@ -110,12 +153,40 @@ func (r *PostgresCitizenRepository) List() ([]domain.Citizen, error) {
 	out := make([]domain.Citizen, 0)
 	for rows.Next() {
 		var c domain.Citizen
-		var addressJSON []byte
-		if err := rows.Scan(&c.ID, &c.JMBG, &c.FirstName, &c.LastName, &c.DateOfBirth, &c.Email, &c.PhoneNumber, &addressJSON, &c.CreatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.UserID, &c.JMBG, &c.FirstName, &c.LastName, &c.DateOfBirth, &c.Email, &c.PhoneNumber, &c.Address.Street, &c.Address.Number, &c.Address.City, &c.Address.PostalCode, &c.Address.Municipality, &c.CreatedAt); err != nil {
 			return nil, err
 		}
-		_ = json.Unmarshal(addressJSON, &c.Address)
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+func (r *PostgresCitizenRepository) Update(c *domain.Citizen) error {
+	query := `
+		UPDATE citizens
+		SET jmbg = $1,
+		    date_of_birth = $2,
+		    phone_number = $3,
+		    street = $4,
+		    number = $5,
+		    city = $6,
+		    postal_code = $7,
+		    municipality = $8
+		WHERE id = $9
+	`
+
+	_, err := r.db.Exec(
+		query,
+		c.JMBG,
+		c.DateOfBirth,
+		c.PhoneNumber,
+		c.Address.Street,
+		c.Address.Number,
+		c.Address.City,
+		c.Address.PostalCode,
+		c.Address.Municipality,
+		c.ID,
+	)
+
+	return err
 }

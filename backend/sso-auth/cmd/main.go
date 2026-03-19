@@ -39,7 +39,8 @@ func main() {
 	// services
 	tokenSvc := service.NewTokenService(cfg)
 	authSvc := service.NewAuthService(cfg, userRepo, sessionRepo, tokenSvc)
-	ssoSvc := service.NewSSOService(tokenSvc)
+	// sso service needs sessions repo for token revocation checks
+	ssoSvc := service.NewSSOService(tokenSvc, sessionRepo)
 
 	// inject into handlers
 	handlers.Auth = authSvc

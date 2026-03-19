@@ -1,10 +1,13 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
+	"tis-euprava/zzs-statistika/internal/api"
 	"tis-euprava/zzs-statistika/internal/config"
-	"fmt"
+	"tis-euprava/zzs-statistika/internal/repository"
+	"tis-euprava/zzs-statistika/internal/service"
 )
 
 func main() {
@@ -19,9 +22,11 @@ func main() {
 	fmt.Printf("Servis '%s' sluša na portu %s\n", cfg.ServiceName, cfg.HTTPPort)
 	fmt.Println("Povezano na PostgreSQL bazu uspešno!")
 
-	// Ovdje ide inicijalizacija servisa, rute, handleri, itd.
+	analyticsRepo := repository.NewPostgresAnalyticsRepository(db)
+	analyticsSvc := service.NewAnalyticsService(analyticsRepo)
 
-	err = http.ListenAndServe(":8082", nil)
+	router := api.NewRouter(analyticsSvc)
+	err = http.ListenAndServe(":"+cfg.HTTPPort, router)
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -39,8 +39,10 @@ func (r *PostgresRequestRepository) Create(req *domain.ServiceRequest) error {
 
 func (r *PostgresRequestRepository) GetAll() ([]domain.ServiceRequest, error) {
 	rows, err := r.db.Query(`
-		SELECT id, citizen_id, type, status, submitted_at, processed_at
-		FROM service_requests
+		SELECT sr.id, sr.citizen_id, COALESCE(c.first_name, u.first_name, ''), COALESCE(c.last_name, u.last_name, ''), sr.type, sr.status, sr.submitted_at, sr.processed_at
+		FROM service_requests sr
+		LEFT JOIN citizens c ON sr.citizen_id = c.id
+		LEFT JOIN users u ON c.user_id = u.id
 		ORDER BY submitted_at DESC
 	`)
 	if err != nil {
@@ -54,6 +56,8 @@ func (r *PostgresRequestRepository) GetAll() ([]domain.ServiceRequest, error) {
 		if err := rows.Scan(
 			&req.ID,
 			&req.CitizenID,
+			&req.FirstName,
+			&req.LastName,
 			&req.Type,
 			&req.Status,
 			&req.SubmittedAt,
@@ -71,14 +75,18 @@ func (r *PostgresRequestRepository) FindByID(id string) (*domain.ServiceRequest,
 	var req domain.ServiceRequest
 
 	query := `
-		SELECT id, citizen_id, type, status, submitted_at, processed_at
-		FROM service_requests
-		WHERE id = $1
+		SELECT sr.id, sr.citizen_id, COALESCE(c.first_name, u.first_name, ''), COALESCE(c.last_name, u.last_name, ''), sr.type, sr.status, sr.submitted_at, sr.processed_at
+		FROM service_requests sr
+		LEFT JOIN citizens c ON sr.citizen_id = c.id
+		LEFT JOIN users u ON c.user_id = u.id
+		WHERE sr.id = $1
 	`
 
 	err := r.db.QueryRow(query, id).Scan(
 		&req.ID,
 		&req.CitizenID,
+		&req.FirstName,
+		&req.LastName,
 		&req.Type,
 		&req.Status,
 		&req.SubmittedAt,
@@ -94,9 +102,11 @@ func (r *PostgresRequestRepository) FindByID(id string) (*domain.ServiceRequest,
 
 func (r *PostgresRequestRepository) FindByCitizenID(citizenID string) ([]domain.ServiceRequest, error) {
 	rows, err := r.db.Query(`
-		SELECT id, citizen_id, type, status, submitted_at, processed_at
-		FROM service_requests
-		WHERE citizen_id = $1
+		SELECT sr.id, sr.citizen_id, COALESCE(c.first_name, u.first_name, ''), COALESCE(c.last_name, u.last_name, ''), sr.type, sr.status, sr.submitted_at, sr.processed_at
+		FROM service_requests sr
+		LEFT JOIN citizens c ON sr.citizen_id = c.id
+		LEFT JOIN users u ON c.user_id = u.id
+		WHERE sr.citizen_id = $1
 	`, citizenID)
 	if err != nil {
 		return nil, err
@@ -109,6 +119,8 @@ func (r *PostgresRequestRepository) FindByCitizenID(citizenID string) ([]domain.
 		if err := rows.Scan(
 			&req.ID,
 			&req.CitizenID,
+			&req.FirstName,
+			&req.LastName,
 			&req.Type,
 			&req.Status,
 			&req.SubmittedAt,

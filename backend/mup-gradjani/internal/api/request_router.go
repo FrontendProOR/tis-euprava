@@ -8,10 +8,10 @@ import (
 	"tis-euprava/mup-gradjani/internal/service"
 )
 
-func RequestRouter(svc *service.RequestService, certSvc *service.CertificateService) http.HandlerFunc {
-	getOne := handlers.RequestByID(svc)
-	patchStatus := handlers.UpdateRequestStatus(svc)
-	getCert := handlers.CertificateByRequestID(certSvc)
+func RequestRouter(svc *service.RequestService, citizenSvc *service.CitizenService, certSvc *service.CertificateService) http.HandlerFunc {
+	getOne := handlers.RequestByID(svc, citizenSvc)
+	patchStatus := handlers.UpdateRequestStatus(svc, citizenSvc, certSvc)
+	getCert := handlers.CertificateByRequestID(certSvc, svc, citizenSvc)
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/status") {

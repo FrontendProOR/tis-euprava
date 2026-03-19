@@ -26,6 +26,7 @@ func LoadConfig() *Config {
 	return &Config{
 		ServiceName: getEnv("SERVICE_NAME", "service"),
 		HTTPPort:    getEnv("HTTP_PORT", "8080"),
+		SSOBaseURL:  getEnv("SSO_BASE_URL", "http://sso-service:8001"),
 
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "5432"),

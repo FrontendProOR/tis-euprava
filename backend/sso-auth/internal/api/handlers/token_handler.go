@@ -11,19 +11,20 @@ type refreshReq struct {
 
 func Refresh(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
 	var req refreshReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "bad json")
 		return
 	}
 
 	pair, err := Auth.Refresh(req.RefreshToken)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
+		status, msg := mapAuthError(err, http.StatusUnauthorized)
+		writeError(w, status, msg)
 		return
 	}
 
@@ -33,7 +34,7 @@ func Refresh(w http.ResponseWriter, r *http.Request) {
 func ValidateToken(w http.ResponseWriter, r *http.Request) {
 	claims, err := SSO.ValidateBearer(r.Header.Get("Authorization"))
 	if err != nil {
-		http.Error(w, "invalid token", http.StatusUnauthorized)
+		writeError(w, http.StatusUnauthorized, "invalid token")
 		return
 	}
 

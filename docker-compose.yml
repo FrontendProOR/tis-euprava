@@ -46,6 +46,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d euprava"]
       interval: 10s
@@ -64,7 +65,9 @@ services:
     environment:
       VITE_API_URL: "http://localhost:8002"
     volumes:
+      # mount entire frontend directory to keep source, configs and tests available
       - ./frontend:/app
+      # optionally ignore node_modules in host to prevent conflicts
       - /app/node_modules
     depends_on:
       mup-service:

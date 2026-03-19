@@ -9,6 +9,7 @@ import (
 
 func RegisterRoutes(
 	mux *http.ServeMux,
+	ssoBaseURL string,
 	reqSvc *service.RequestService,
 	citizenSvc *service.CitizenService,
 	apptSvc *service.AppointmentService,
@@ -20,17 +21,19 @@ func RegisterRoutes(
 		_, _ = w.Write([]byte("OK"))
 	})
 
-	// ✅ MUP API - BEZ AUTH
+	auth := AuthMiddleware(ssoBaseURL)
 
-	mux.Handle("/api/requests", handlers.Requests(reqSvc))
-	mux.Handle("/api/requests/", RequestRouter(reqSvc, certSvc))
+	mux.Handle("/api/requests", auth(handlers.Requests(reqSvc, citizenSvc)))
+	mux.Handle("/api/requests/", auth(RequestRouter(reqSvc, citizenSvc, certSvc)))
 
-	mux.Handle("/api/citizens", handlers.Citizens(citizenSvc))
-	mux.Handle("/api/citizens/", handlers.CitizenByID(citizenSvc))
+	mux.Handle("/api/citizens", auth(handlers.Citizens(citizenSvc)))
+	mux.Handle("/api/citizens/", auth(handlers.CitizenByID(citizenSvc)))
 
-	mux.Handle("/api/appointments", handlers.Appointments(apptSvc))
-	mux.Handle("/api/appointments/", handlers.AppointmentByID(apptSvc))
+	mux.Handle("/api/appointments", auth(handlers.Appointments(apptSvc, citizenSvc)))
+	mux.Handle("/api/appointments/", auth(handlers.AppointmentByID(apptSvc)))
 
-	mux.Handle("/api/payments", handlers.Payments(paySvc))
+	mux.Handle("/api/payments", auth(handlers.Payments(paySvc, citizenSvc)))
+
+	mux.Handle("/api/certificates", auth(handlers.Certificates(certSvc, citizenSvc)))
 
 }

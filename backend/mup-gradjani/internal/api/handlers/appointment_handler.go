@@ -13,42 +13,69 @@ import (
 
 type createAppointmentReq struct {
 	CitizenID     string `json:"citizenId"`
+	RequestID     string `json:"requestId"`
 	DateTime      string `json:"dateTime"` // ISO
 	PoliceStation string `json:"policeStation"`
 }
 
-func Appointments(svc *service.AppointmentService) http.HandlerFunc {
+func Appointments(svc *service.AppointmentService, citizenSvc *service.CitizenService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		userID := r.Header.Get(AuthHeaderUserID)
+		role := r.Header.Get(AuthHeaderRole)
 		switch r.Method {
 		case http.MethodPost:
 			var req createAppointmentReq
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-				http.Error(w, "invalid json", http.StatusBadRequest)
+				writeError(w, http.StatusBadRequest, "invalid json")
 				return
 			}
+			if role == "CITIZEN" {
+				citizen, err := citizenSvc.GetByUserID(userID)
+				if err != nil {
+					writeError(w, http.StatusForbidden, "forbidden")
+					return
+				}
+				req.CitizenID = citizen.ID
+			}
+			// try parsing ISO with timezone first, fallback to common layout without zone
 			dt, err := time.Parse(time.RFC3339, req.DateTime)
 			if err != nil {
-				http.Error(w, "invalid dateTime", http.StatusBadRequest)
-				return
+				dt, err = time.Parse("2006-01-02T15:04:05", req.DateTime)
 			}
-			created, err := svc.Schedule(req.CitizenID, req.PoliceStation, dt)
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
+				writeError(w, http.StatusBadRequest, "invalid dateTime")
 				return
 			}
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(created)
+			created, err := svc.Schedule(req.CitizenID, req.RequestID, req.PoliceStation, dt)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			writeJSON(w, http.StatusOK, created)
 		case http.MethodGet:
 			citizenID := r.URL.Query().Get("citizenId")
-			list, err := svc.ListByCitizen(citizenID)
+			if role == "CITIZEN" {
+				citizen, err := citizenSvc.GetByUserID(userID)
+				if err != nil {
+					writeError(w, http.StatusForbidden, "forbidden")
+					return
+				}
+				citizenID = citizen.ID
+			}
+			var list any
+			var err error
+			if citizenID == "" {
+				list, err = svc.ListAll()
+			} else {
+				list, err = svc.ListByCitizen(citizenID)
+			}
 			if err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
+				writeError(w, http.StatusBadRequest, err.Error())
 				return
 			}
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(list)
+			writeJSON(w, http.StatusOK, list)
 		default:
-			w.WriteHeader(http.StatusMethodNotAllowed)
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		}
 	}
 }
@@ -60,7 +87,7 @@ func AppointmentByID(svc *service.AppointmentService) http.Handler {
 		id = strings.Trim(id, "/")
 
 		if id == "" {
-			http.Error(w, "missing id", http.StatusBadRequest)
+			writeError(w, http.StatusBadRequest, "missing id")
 			return
 		}
 
@@ -69,17 +96,17 @@ func AppointmentByID(svc *service.AppointmentService) http.Handler {
 			err := svc.Cancel(id)
 			if err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
-					http.Error(w, "appointment not found", http.StatusNotFound)
+					writeError(w, http.StatusNotFound, "appointment not found")
 					return
 				}
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
 			return
 
 		default:
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 	})

@@ -1,34 +1,25 @@
-# ===== BUILD STAGE =====
-FROM node:22-alpine AS builder
+# use a Debian-based image so Playwright browsers can run
+FROM node:22-bullseye
 
 WORKDIR /app
 
-# Instalacija dependencija
+# install OS packages that Playwright's browsers need
+RUN apt-get update && apt-get install -y \
+    libnss3 libxss1 libasound2 libatk1.0-0 libcups2 \
+    libx11-xcb1 libxcomposite1 libxdamage1 libxrandr2 \
+    libgbm1 libgtk-3-0 libatspi2.0-0 libnspr4 \
+  && rm -rf /var/lib/apt/lists/*
+
+# Install dependencies early
 COPY package*.json ./
-RUN npm ci
+RUN npm install && \
+    npx playwright install && \
+    npx playwright install-deps || true
 
-# Kopiraj ceo frontend
+# copy the rest of the sources (mounted during development)
 COPY . .
-
-# Build produkcione fajlove
-RUN npm run build
-
-# ===== RUNTIME STAGE - Development =====
-FROM node:22-alpine
-
-WORKDIR /app
-
-# Instalacija dependencija za dev
-COPY package*.json ./
-RUN npm ci
-
-# Kopiraj ostatak koda
-COPY . .
-
-# Kopiraj build iz builder stage-a
-COPY --from=builder /app/dist /app/dist
 
 EXPOSE 5173
 
-# Vite mora da sluša na 0.0.0.0 u dockeru
+# Start vite development server on all interfaces so host can reach it
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]

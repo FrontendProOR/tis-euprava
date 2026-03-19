@@ -32,7 +32,7 @@ func (t *TokenService) HashRefreshToken(refresh string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func (t *TokenService) SignAccessToken(u *domain.User) (string, time.Time, error) {
+func (t *TokenService) SignAccessToken(u *domain.User, sessionID string) (string, time.Time, error) {
 	exp := time.Now().Add(time.Duration(t.cfg.AccessTTLMin) * time.Minute)
 
 	claims := jwt.MapClaims{
@@ -40,6 +40,7 @@ func (t *TokenService) SignAccessToken(u *domain.User) (string, time.Time, error
 		"sub":  u.ID,
 		"usr":  u.Username,
 		"role": string(u.Role),
+		"sid":  sessionID, // session id included for revocation checks
 		"exp":  exp.Unix(),
 		"iat":  time.Now().Unix(),
 	}
@@ -70,6 +71,9 @@ func (t *TokenService) ParseAccessToken(tokenStr string) (map[string]any, error)
 		"usr":  claims["usr"],
 		"role": claims["role"],
 		"iss":  claims["iss"],
+	}
+	if sid, ok := claims["sid"]; ok {
+		out["sid"] = sid
 	}
 	return out, nil
 }

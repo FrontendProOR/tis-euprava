@@ -13,20 +13,23 @@ var Auth *service.AuthService
 var SSO *service.SSOService
 
 type registerReq struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
-	Role     string `json:"role"` // CITIZEN / MUP_OFFICER / ZZS_ANALYST
+	Email     string `json:"email"`
+	Username  string `json:"username"`
+	Password  string `json:"password"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Role      string `json:"role"` // CITIZEN / MUP_OFFICER / ZZS_ANALYST
 }
 
 func Register(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
 	var req registerReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "bad json")
 		return
 	}
 
@@ -35,17 +38,21 @@ func Register(w http.ResponseWriter, r *http.Request) {
 		role = domain.RoleCitizen
 	}
 
-	u, err := Auth.Register(req.Username, req.Password, role)
+	u, err := Auth.Register(req.Email, req.Username, req.Password, req.FirstName, req.LastName, role)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		status, msg := mapAuthError(err, http.StatusBadRequest)
+		writeError(w, status, msg)
 		return
 	}
 
 	writeJSON(w, map[string]any{
-		"id":       u.ID,
-		"username": u.Username,
-		"role":     u.Role,
-		"active":   u.Active,
+		"id":        u.ID,
+		"email":     u.Email,
+		"username":  u.Username,
+		"firstName": u.FirstName,
+		"lastName":  u.LastName,
+		"role":      u.Role,
+		"active":    u.Active,
 	})
 }
 
@@ -56,13 +63,13 @@ type loginReq struct {
 
 func Login(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
 	var req loginReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "bad json", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "bad json")
 		return
 	}
 
@@ -71,17 +78,21 @@ func Login(w http.ResponseWriter, r *http.Request) {
 
 	pair, u, err := Auth.Login(req.Username, req.Password, userAgent, ip)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
+		status, msg := mapAuthError(err, http.StatusUnauthorized)
+		writeError(w, status, msg)
 		return
 	}
 
 	writeJSON(w, map[string]any{
 		"token": pair,
 		"user": map[string]any{
-			"id":       u.ID,
-			"username": u.Username,
-			"role":     u.Role,
-			"active":   u.Active,
+			"id":        u.ID,
+			"email":     u.Email,
+			"username":  u.Username,
+			"firstName": u.FirstName,
+			"lastName":  u.LastName,
+			"role":      u.Role,
+			"active":    u.Active,
 		},
 	})
 }

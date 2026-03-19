@@ -40,3 +40,44 @@ func (r *PostgresPaymentRepository) FindByRequestID(requestID string) (*domain.P
 	}
 	return &p, nil
 }
+
+func (r *PostgresPaymentRepository) ListByCitizenID(citizenID string) ([]*domain.Payment, error) {
+	q := `SELECT p.id, p.request_id, p.amount, p.reference, p.status, p.paid_at
+		FROM payments p
+		JOIN service_requests sr ON sr.id = p.request_id
+		WHERE sr.citizen_id = $1
+		ORDER BY p.paid_at DESC NULLS LAST`
+	rows, err := r.db.Query(q, citizenID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanPayments(rows)
+}
+
+func (r *PostgresPaymentRepository) ListAll() ([]*domain.Payment, error) {
+	q := `SELECT id, request_id, amount, reference, status, paid_at FROM payments ORDER BY paid_at DESC NULLS LAST`
+	rows, err := r.db.Query(q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanPayments(rows)
+}
+
+func scanPayments(rows *sql.Rows) ([]*domain.Payment, error) {
+	var list []*domain.Payment
+	for rows.Next() {
+		var p domain.Payment
+		var paidAt sql.NullTime
+		if err := rows.Scan(&p.ID, &p.RequestID, &p.Amount, &p.Reference, &p.Status, &paidAt); err != nil {
+			return nil, err
+		}
+		if paidAt.Valid {
+			t := paidAt.Time
+			p.PaidAt = &t
+		}
+		list = append(list, &p)
+	}
+	return list, rows.Err()
+}

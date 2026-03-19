@@ -35,20 +35,22 @@ func main() {
 	certificateRepo := repository.NewPostgresCertificateRepository(db)
 
 	// Services
-	requestService := service.NewRequestService(requestRepo)
+	requestService := service.NewRequestService(requestRepo, paymentRepo, appointmentRepo)
 	citizenService := service.NewCitizenService(citizenRepo)
-	appointmentService := service.NewAppointmentService(appointmentRepo)
+	appointmentService := service.NewAppointmentService(appointmentRepo, requestRepo, paymentRepo)
 	paymentService := service.NewPaymentService(paymentRepo, requestRepo)
 	certificateService := service.NewCertificateService(
 		certificateRepo,
 		requestRepo,
 		paymentRepo,
+		citizenRepo,
 	)
 
 	// Router
 	mux := http.NewServeMux()
 	api.RegisterRoutes(
 		mux,
+		cfg.SSOBaseURL,
 		requestService,
 		citizenService,
 		appointmentService,
