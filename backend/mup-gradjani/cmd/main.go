@@ -57,8 +57,6 @@ func main() {
 		paymentService,
 		certificateService,
 	)
-
-	// ✅ CORS WRAPPER (OVO TI JE FALILO)
 	c := cors.New(cors.Options{
 		AllowedOrigins: []string{
 			"http://localhost:5173", // React (Vite)
@@ -82,7 +80,7 @@ func main() {
 	// HTTP server
 	srv := &http.Server{
 		Addr:              ":" + cfg.HTTPPort,
-		Handler:           handler, // ⬅️ BITNO
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,

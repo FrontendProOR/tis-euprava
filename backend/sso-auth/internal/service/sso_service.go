@@ -30,15 +30,18 @@ func (s *SSOService) ValidateBearer(authHeader string) (map[string]any, error) {
 		return nil, err
 	}
 
-	// if session id claim is present, ensure session is still active
-	if sid, ok := claims["sid"].(string); ok && sid != "" {
-		sess, err := s.sessions.FindByID(sid)
-		if err != nil {
-			return nil, ErrInvalidToken
-		}
-		if sess.RevokedAt != nil || time.Now().After(sess.ExpiresAt) {
-			return nil, ErrInvalidToken
-		}
+	// sid is mandatory so every access token can be revoked by session state.
+	sid, ok := claims["sid"].(string)
+	if !ok || sid == "" {
+		return nil, ErrInvalidToken
+	}
+
+	sess, err := s.sessions.FindByID(sid)
+	if err != nil {
+		return nil, ErrInvalidToken
+	}
+	if sess.RevokedAt != nil || time.Now().After(sess.ExpiresAt) {
+		return nil, ErrInvalidToken
 	}
 
 	return claims, nil
