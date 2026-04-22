@@ -1,26 +1,42 @@
 package domain
 
-type AnalyticsOverview struct {
-	Citizens          int `json:"citizens"`
-	Requests          int `json:"requests"`
-	Appointments      int `json:"appointments"`
-	Payments          int `json:"payments"`
-	Certificates      int `json:"certificates"`
-	ApprovedRequests  int `json:"approvedRequests"`
-	SubmittedRequests int `json:"submittedRequests"`
-	InProcessRequests int `json:"inProcessRequests"`
-	RejectedRequests  int `json:"rejectedRequests"`
+import "time"
+
+type AnalyticsSourceType string
+
+const (
+	AnalyticsSourceSurvey     AnalyticsSourceType = "SURVEY"
+	AnalyticsSourceViolation  AnalyticsSourceType = "VIOLATION"
+	AnalyticsSourceCrime      AnalyticsSourceType = "CRIME"
+	AnalyticsSourceResidence  AnalyticsSourceType = "RESIDENCE"
+	AnalyticsSourceTraffic    AnalyticsSourceType = "TRAFFIC_SAFETY"
+)
+
+type AnalyticsRun struct {
+	ID          string              `json:"id" db:"id"`
+	SourceType  AnalyticsSourceType `json:"sourceType" db:"source_type"`
+	SourceID    string              `json:"sourceId" db:"source_id"`
+	ExecutedBy  string              `json:"executedBy" db:"executed_by"`
+	ExecutedAt  time.Time           `json:"executedAt" db:"executed_at"`
+	Status      string              `json:"status" db:"status"`
 }
 
-type AnalyticsResult struct {
-	Metric   string  `json:"metric" db:"metric"`
-	Value    float64 `json:"value" db:"value"`
-	Type     string  `json:"type" db:"type"`
-	SurveyID string  `json:"survey_id" db:"survey_id"`
-	Count    int     `json:"count" db:"count"`
+type AggregationResult struct {
+	ID            string    `json:"id" db:"id"`
+	AnalyticsRunID string   `json:"analyticsRunId" db:"analytics_run_id"`
+	MetricName    string    `json:"metricName" db:"metric_name"`
+	MetricValue   string    `json:"metricValue" db:"metric_value"`
+	CreatedAt     time.Time `json:"createdAt" db:"created_at"`
 }
 
-type RequestsByType struct {
-	Type  string `json:"type" db:"type"`
-	Count int    `json:"count" db:"count"`
+type DashboardWidget struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Value     string `json:"value"`
+	ChartType string `json:"chartType"`
+}
+
+type DashboardView struct {
+	Title   string            `json:"title"`
+	Widgets []DashboardWidget `json:"widgets"`
 }

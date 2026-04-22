@@ -5,15 +5,16 @@ import (
 	"fmt"
 	"os"
 
-	_ "github.com/jackc/pgx/v5/stdlib" // PostgreSQL driver
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-// Config sadrži sve konfiguracione parametre servisa
 type Config struct {
-	ServiceName string // naziv servisa, npr "mup-gradjani"
-	HTTPPort    string // port na kojem servis sluša, npr "8002"
+	ServiceName string
+	HTTPPort    string
 
-	// PostgreSQL konekcija
+	SSOBaseURL string
+	MUPBaseURL string
+
 	DBHost     string
 	DBPort     string
 	DBUser     string
@@ -21,11 +22,13 @@ type Config struct {
 	DBName     string
 }
 
-// LoadConfig učitava konfiguraciju iz environment varijabli
 func LoadConfig() *Config {
 	return &Config{
-		ServiceName: getEnv("SERVICE_NAME", "service"),
-		HTTPPort:    getEnv("HTTP_PORT", "8080"),
+		ServiceName: getEnv("SERVICE_NAME", "zzs-statistika"),
+		HTTPPort:    getEnv("HTTP_PORT", "8003"),
+
+		SSOBaseURL: getEnv("SSO_BASE_URL", "http://sso-service:8001"),
+		MUPBaseURL: getEnv("MUP_BASE_URL", "http://mup-service:8002"),
 
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "5432"),
@@ -35,7 +38,6 @@ func LoadConfig() *Config {
 	}
 }
 
-// OpenDB otvara konekciju sa PostgreSQL bazom
 func OpenDB(cfg *Config) (*sql.DB, error) {
 	dsn := fmt.Sprintf(
 		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
@@ -58,7 +60,6 @@ func OpenDB(cfg *Config) (*sql.DB, error) {
 	return db, nil
 }
 
-// getEnv vraća vrednost env varijable ili fallback ako nije postavljena
 func getEnv(key, fallback string) string {
 	if val := os.Getenv(key); val != "" {
 		return val
