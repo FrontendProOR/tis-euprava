@@ -14,7 +14,10 @@ import Certificates from '../pages/Certificates'
 import RequestDetails from '../pages/RequestDetails'
 
 // ZZS pages (placeholder)
+import ZZSHomePage from '../admin/pages/ZZSHomePage'
 import AnalyticsPage from '../admin/pages/AnalyticsPage'
+import ZZSOperationsPage from '../admin/pages/ZZSOperationsPage'
+import ZZSSurveyRespondPage from '../admin/pages/ZZSSurveyRespondPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -33,7 +36,10 @@ export const router = createBrowserRouter([
           { path: 'appointments', element: <Appointments /> },
           { path: 'payments', element: <Payments /> },
           { path: 'certificates', element: <Certificates /> },
+          { path: 'zzs', element: <ZZSHomePage /> },
+          { path: 'zzs/operations', element: <ZZSOperationsPage /> },
           { path: 'zzs/analytics', element: <AnalyticsPage /> },
+          { path: 'zzs/survey-respond', element: <ZZSSurveyRespondPage /> },
           { path: '*', element: <Navigate to='/' replace /> },
         ]
       },

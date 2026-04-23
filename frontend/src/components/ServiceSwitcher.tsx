@@ -11,7 +11,7 @@ const ServiceSwitcher = () => {
   const handleSwitch = () => {
     const nextService = service === 'MUP' ? 'ZZS' : 'MUP'
     switchService(nextService)
-    navigate(nextService === 'MUP' ? '/' : '/zzs/analytics')
+    navigate(nextService === 'MUP' ? '/' : '/zzs')
   }
 
   return (

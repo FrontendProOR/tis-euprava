@@ -230,6 +230,39 @@ textarea {
   color: var(--primary-mid);
 }
 
+.service-status-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+.status-chip.green {
+  background: rgba(46, 125, 50, 0.12);
+  color: var(--success);
+}
+
+.status-chip.orange {
+  background: rgba(237, 137, 54, 0.14);
+  color: var(--warning);
+}
+
+.status-chip.red {
+  background: rgba(198, 40, 40, 0.12);
+  color: var(--error);
+}
+
 @media (max-width: 900px) {
   .form-row,
   .form-row-3 {

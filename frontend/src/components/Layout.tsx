@@ -23,8 +23,10 @@ const NAV_MUP: NavItem[] = [
 ]
 
 const NAV_ZZS: NavItem[] = [
-  { to: '/',              label: 'Pregled',   icon: '🏠', officerOnly: false },
-  { to: '/zzs/analytics', label: 'Analitika', icon: '📊', officerOnly: false },
+  { to: '/zzs',               label: 'Pregled',          icon: '🏠', officerOnly: false },
+  { to: '/zzs/operations',    label: 'ZZS Operacije',    icon: '🧭', officerOnly: true },
+  { to: '/zzs/analytics',     label: 'Analitika',        icon: '📊', officerOnly: true },
+  { to: '/zzs/survey-respond', label: 'Popuni Anketu',   icon: '📝', officerOnly: false, citizenOnly: true },
 ]
 
 const PAGE_TITLES: Record<string, string> = {
@@ -35,7 +37,10 @@ const PAGE_TITLES: Record<string, string> = {
   '/appointments':   'Termini',
   '/payments':       'Plaćanja',
   '/certificates':   'Sertifikati',
+  '/zzs':            'ZZS Servis',
+  '/zzs/operations': 'ZZS Operacije',
   '/zzs/analytics':  'Statistička Analitika',
+  '/zzs/survey-respond': 'Popunjavanje Ankete',
 }
 
 const Layout = () => {

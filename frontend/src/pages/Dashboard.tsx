@@ -16,6 +16,7 @@ interface Stats {
 export default function Dashboard() {
   const auth = useContext(AuthContext)
   const isCitizen = auth?.user?.role === 'CITIZEN'
+  const isZzs = auth?.service === 'ZZS'
   const [stats, setStats] = useState<Stats>({ citizens: 0, requests: 0, appointments: 0, payments: 0, certificates: 0 })
   const [loading, setLoading] = useState(true)
 
@@ -64,13 +65,31 @@ export default function Dashboard() {
     ? `${auth.user.firstName} ${auth.user.lastName}`
     : auth?.user?.username ?? ''
 
+  const quickLinks = isZzs
+    ? [
+        { to: '/zzs', label: 'ZZS pregled', icon: '🏠' },
+        { to: '/zzs/operations', label: 'ZZS operacije', icon: '🧭' },
+        { to: '/zzs/analytics', label: 'Analitika', icon: '📊' },
+        { to: '/zzs/survey-respond', label: 'Popuni anketu', icon: '📝' },
+      ]
+    : [
+        { to: '/requests', label: 'Zahtevi', icon: '📋' },
+        { to: '/appointments', label: 'Termini', icon: '📅' },
+        { to: '/payments', label: 'Plaćanja', icon: '💳' },
+        { to: '/certificates', label: 'Sertifikati', icon: '📜' },
+        ...(!isCitizen ? [{ to: '/citizens', label: 'Građani', icon: '👥' }] : []),
+      ]
+
   return (
     <div className="dashboard">
       <div className="dashboard-header">
-        <h1>🏠 Pregled</h1>
+        <h1>{isZzs ? '📊 ZZS Pregled' : '🏠 Pregled'}</h1>
         <p>
           Dobrodošli, <strong>{userName}</strong>!
-          {' '}Koristite navigaciju s leve strane za pristup servisima.
+          {' '}
+          {isZzs
+            ? 'Ovo je operativni pregled ZZS servisa i njegovog povezivanja sa MUP-om.'
+            : 'Koristite navigaciju s leve strane za pristup servisima.'}
         </p>
       </div>
 
@@ -108,41 +127,17 @@ export default function Dashboard() {
       {/* Quick links */}
       <div className="table-container">
         <div className="table-header">
-          <h2>Brzi Pristup</h2>
+          <h2>{isZzs ? 'Ulaz u ZZS servis' : 'Brzi Pristup'}</h2>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px', padding: '16px 20px' }}>
-          <Link to="/requests" style={{ textDecoration: 'none' }}>
-            <div className="stat-card" style={{ cursor: 'pointer', textAlign: 'center' }}>
-              <div className="stat-icon">📋</div>
-              <div className="label">Zahtevi</div>
-            </div>
-          </Link>
-          <Link to="/appointments" style={{ textDecoration: 'none' }}>
-            <div className="stat-card" style={{ cursor: 'pointer', textAlign: 'center' }}>
-              <div className="stat-icon">📅</div>
-              <div className="label">Termini</div>
-            </div>
-          </Link>
-          <Link to="/payments" style={{ textDecoration: 'none' }}>
-            <div className="stat-card" style={{ cursor: 'pointer', textAlign: 'center' }}>
-              <div className="stat-icon">💳</div>
-              <div className="label">Plaćanja</div>
-            </div>
-          </Link>
-          <Link to="/certificates" style={{ textDecoration: 'none' }}>
-            <div className="stat-card" style={{ cursor: 'pointer', textAlign: 'center' }}>
-              <div className="stat-icon">📜</div>
-              <div className="label">Sertifikati</div>
-            </div>
-          </Link>
-          {!isCitizen && (
-            <Link to="/citizens" style={{ textDecoration: 'none' }}>
+          {quickLinks.map((link) => (
+            <Link key={link.to} to={link.to} style={{ textDecoration: 'none' }}>
               <div className="stat-card" style={{ cursor: 'pointer', textAlign: 'center' }}>
-                <div className="stat-icon">👥</div>
-                <div className="label">Građani</div>
+                <div className="stat-icon">{link.icon}</div>
+                <div className="label">{link.label}</div>
               </div>
             </Link>
-          )}
+          ))}
         </div>
       </div>
     </div>

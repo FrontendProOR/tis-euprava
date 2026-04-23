@@ -94,9 +94,9 @@ const RegisterPage = () => {
     setLoading(true)
 
     try {
-      const isOfficer = formData.role === 'MUP_OFFICER'
+      const isOfficer = formData.role === 'MUP_OFFICER' || formData.role === 'ZZS_ANALYST'
       const firstName = formData.firstName.trim() || (isOfficer ? 'Službenik' : '')
-      const lastName = formData.lastName.trim() || (isOfficer ? 'MUP' : '')
+      const lastName = formData.lastName.trim() || (formData.role === 'ZZS_ANALYST' ? 'ZZS' : isOfficer ? 'MUP' : '')
 
       const user = await SSOApi.register({
         email: formData.email.trim(),
@@ -236,6 +236,7 @@ const RegisterPage = () => {
                 >
                   <option value="CITIZEN">Građanin</option>
                   <option value="MUP_OFFICER">Službenik MUP</option>
+                  <option value="ZZS_ANALYST">Službenik ZZS</option>
                 </select>
               </div>
             </div>
