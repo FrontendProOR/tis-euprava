@@ -45,8 +45,10 @@ const LoginPage = () => {
     setError('')
 
     try {
-      auth?.switchService('MUP')
       const res = await SSOApi.login({ username: identity.trim(), password })
+
+      const initialService = res.user?.role === 'ZZS_ANALYST' ? 'ZZS' : 'MUP'
+      auth?.switchService(initialService)
       auth?.login(res.user, res.token.accessToken, res.token.refreshToken)
 
       if (res.user?.role === 'CITIZEN') {
@@ -60,6 +62,8 @@ const LoginPage = () => {
         } catch {
           navigate('/profile')
         }
+      } else if (res.user?.role === 'ZZS_ANALYST') {
+        navigate('/zzs')
       } else {
         navigate('/')
       }

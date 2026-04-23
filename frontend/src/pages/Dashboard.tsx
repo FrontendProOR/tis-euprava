@@ -68,7 +68,9 @@ export default function Dashboard() {
   const quickLinks = isZzs
     ? [
         { to: '/zzs', label: 'ZZS pregled', icon: '🏠' },
-        { to: '/zzs/operations', label: 'ZZS operacije', icon: '🧭' },
+        { to: '/zzs/surveys', label: 'Ankete', icon: '🗂' },
+        { to: '/zzs/imports', label: 'MUP uvoz', icon: '📥' },
+        { to: '/zzs/reports', label: 'Izveštaji', icon: '📈' },
         { to: '/zzs/analytics', label: 'Analitika', icon: '📊' },
         { to: '/zzs/survey-respond', label: 'Popuni anketu', icon: '📝' },
       ]

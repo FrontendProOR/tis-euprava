@@ -24,7 +24,9 @@ const NAV_MUP: NavItem[] = [
 
 const NAV_ZZS: NavItem[] = [
   { to: '/zzs',               label: 'Pregled',          icon: '🏠', officerOnly: false },
-  { to: '/zzs/operations',    label: 'ZZS Operacije',    icon: '🧭', officerOnly: true },
+  { to: '/zzs/surveys',       label: 'Ankete',           icon: '🗂', officerOnly: true },
+  { to: '/zzs/imports',       label: 'MUP Uvoz',         icon: '📥', officerOnly: true },
+  { to: '/zzs/reports',       label: 'Izveštaji',        icon: '📈', officerOnly: true },
   { to: '/zzs/analytics',     label: 'Analitika',        icon: '📊', officerOnly: true },
   { to: '/zzs/survey-respond', label: 'Popuni Anketu',   icon: '📝', officerOnly: false, citizenOnly: true },
 ]
@@ -38,6 +40,9 @@ const PAGE_TITLES: Record<string, string> = {
   '/payments':       'Plaćanja',
   '/certificates':   'Sertifikati',
   '/zzs':            'ZZS Servis',
+  '/zzs/surveys':    'Ankete',
+  '/zzs/imports':    'MUP Uvoz Podataka',
+  '/zzs/reports':    'Izveštaji i Dashboard',
   '/zzs/operations': 'ZZS Operacije',
   '/zzs/analytics':  'Statistička Analitika',
   '/zzs/survey-respond': 'Popunjavanje Ankete',

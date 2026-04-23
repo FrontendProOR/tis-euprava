@@ -143,7 +143,9 @@ export default function ZZSHomePage() {
           </div>
           <div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <Link to="/zzs/operations" className="btn btn-secondary">Otvori ZZS operacije</Link>
+              <Link to="/zzs/surveys" className="btn btn-secondary">Ankete</Link>
+              <Link to="/zzs/imports" className="btn btn-secondary">MUP uvoz</Link>
+              <Link to="/zzs/reports" className="btn btn-secondary">Izveštaji</Link>
               <Link to="/zzs/analytics" className="btn btn-secondary">Otvori analitiku</Link>
               <Link to="/zzs/survey-respond" className="btn btn-secondary">Popuni anketu</Link>
             </div>
