@@ -20,5 +20,9 @@ func NewRouter(analyticsSvc *service.AnalyticsService) http.Handler {
 	mux.Handle("/api/analytics/overview", handlers.AnalyticsOverview(analyticsSvc))
 	mux.Handle("/api/analytics/by-type", handlers.AnalyticsByType(analyticsSvc))
 
+	// Integration endpoints
+	mux.HandleFunc("/api/integration/mup-events", handlers.ReceiveMupEvent)
+	mux.HandleFunc("/api/integration/health", handlers.IntegrationHealthHandler)
+
 	return mux
 }

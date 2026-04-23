@@ -162,9 +162,6 @@ export default function Payments() {
                   <span>Broj zahteva: <strong>{selectedRequests.length}</strong></span>
                   <span>Ukupan iznos: <strong>{formatCurrency(totalAmount)}</strong></span>
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                  Datum uplate: danasnji datum (automatski)
-                </div>
               </div>
             )}
 

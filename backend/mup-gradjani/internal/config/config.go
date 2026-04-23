@@ -13,6 +13,7 @@ type Config struct {
 	ServiceName string // naziv servisa, npr "mup-gradjani"
 	HTTPPort    string // port na kojem servis sluša, npr "8002"
 	SSOBaseURL  string
+	ZZSBaseURL  string
 	// PostgreSQL konekcija
 	DBHost     string
 	DBPort     string
@@ -27,6 +28,7 @@ func LoadConfig() *Config {
 		ServiceName: getEnv("SERVICE_NAME", "service"),
 		HTTPPort:    getEnv("HTTP_PORT", "8080"),
 		SSOBaseURL:  getEnv("SSO_BASE_URL", "http://sso-service:8001"),
+		ZZSBaseURL:  getEnv("ZZS_BASE_URL", "http://zzs-service:8003"),
 
 		DBHost:     getEnv("DB_HOST", "localhost"),
 		DBPort:     getEnv("DB_PORT", "5432"),

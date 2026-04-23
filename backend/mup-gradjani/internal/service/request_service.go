@@ -3,9 +3,11 @@ package service
 import (
 	"database/sql"
 	"errors"
+	"log"
 	"time"
 
 	"tis-euprava/mup-gradjani/internal/domain"
+	"tis-euprava/mup-gradjani/internal/integration"
 	"tis-euprava/mup-gradjani/internal/repository"
 
 	"github.com/google/uuid"
@@ -20,10 +22,15 @@ type RequestService struct {
 	repo         repository.RequestRepository
 	paymentsRepo repository.PaymentRepository
 	apptRepo     repository.AppointmentRepository
+	zzsClient    *integration.ZZSClient
 }
 
 func NewRequestService(repo repository.RequestRepository, paymentsRepo repository.PaymentRepository, apptRepo repository.AppointmentRepository) *RequestService {
 	return &RequestService{repo: repo, paymentsRepo: paymentsRepo, apptRepo: apptRepo}
+}
+
+func (s *RequestService) SetZZSClient(client *integration.ZZSClient) {
+	s.zzsClient = client
 }
 
 func (s *RequestService) CreateRequest(citizenID string, reqType string) (*domain.ServiceRequest, error) {
@@ -41,6 +48,22 @@ func (s *RequestService) CreateRequest(citizenID string, reqType string) (*domai
 
 	if err := s.repo.Create(req); err != nil {
 		return nil, err
+	}
+
+	// Slanje eventa ka ZZS-u
+	if s.zzsClient != nil {
+		event := &domain.IntegrationEvent{
+			EventID:   uuid.NewString(),
+			EventType: domain.EventTypeRequestCreated,
+			RequestID: req.ID,
+			CitizenID: citizenID,
+			Timestamp: time.Now().UTC(),
+		}
+		go func() {
+			if err := s.zzsClient.SendEvent(event); err != nil {
+				log.Printf("[ERROR] Failed to send REQUEST_CREATED event: %v", err)
+			}
+		}()
 	}
 
 	return req, nil
@@ -124,6 +147,28 @@ func (s *RequestService) UpdateStatus(id string, status string) (*time.Time, err
 	// vraćamo processed_at samo kad je finalno stanje
 	if newStatus == domain.RequestApproved || newStatus == domain.RequestRejected {
 		now := time.Now().UTC()
+
+		// Slanje eventa ka ZZS-u
+		if s.zzsClient != nil {
+			eventType := domain.EventTypeRequestApproved
+			if newStatus == domain.RequestRejected {
+				eventType = domain.EventTypeRequestRejected
+			}
+			event := &domain.IntegrationEvent{
+				EventID:   uuid.NewString(),
+				EventType: eventType,
+				RequestID: id,
+				CitizenID: current.CitizenID,
+				Status:    string(newStatus),
+				Timestamp: time.Now().UTC(),
+			}
+			go func() {
+				if err := s.zzsClient.SendEvent(event); err != nil {
+					log.Printf("[ERROR] Failed to send %s event: %v", eventType, err)
+				}
+			}()
+		}
+
 		return &now, nil
 	}
 

@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AuthContext } from '../auth/context/AuthContext'
 import { MUPApi } from '../api/mup.api'
+import { ZZSApi } from '../api/zzs.api'
 import '../styles/dashboard.css'
 
 interface Stats {
@@ -31,6 +32,18 @@ export default function Dashboard() {
             MUPApi.listCertificates().then(r => Array.isArray(r.data) ? r.data.length : 0).catch(() => 0),
           ])
           setStats({ citizens, requests, appointments, payments, certificates })
+          return
+        }
+
+        if (auth?.service === 'ZZS') {
+          const overview = await ZZSApi.getOverview().then(r => r.data)
+          setStats({
+            citizens: Number(overview?.citizens || 0),
+            requests: Number(overview?.requests || 0),
+            appointments: Number(overview?.appointments || 0),
+            payments: Number(overview?.payments || 0),
+            certificates: Number(overview?.certificates || 0),
+          })
         }
       } finally {
         setLoading(false)

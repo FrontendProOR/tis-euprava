@@ -4,22 +4,29 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/google/uuid"
 
 	"tis-euprava/mup-gradjani/internal/domain"
+	"tis-euprava/mup-gradjani/internal/integration"
 	"tis-euprava/mup-gradjani/internal/repository"
 )
 
 type PaymentService struct {
-	payments repository.PaymentRepository
-	requests repository.RequestRepository
-	validate *ValidationService
+	payments  repository.PaymentRepository
+	requests  repository.RequestRepository
+	validate  *ValidationService
+	zzsClient *integration.ZZSClient
 }
 
 func NewPaymentService(payRepo repository.PaymentRepository, reqRepo repository.RequestRepository) *PaymentService {
 	return &PaymentService{payments: payRepo, requests: reqRepo, validate: NewValidationService()}
+}
+
+func (s *PaymentService) SetZZSClient(client *integration.ZZSClient) {
+	s.zzsClient = client
 }
 
 // Pay marks payment as PAID immediately (demo-friendly).
@@ -70,6 +77,24 @@ func (s *PaymentService) Pay(requestID string, amount float64, reference string)
 	if req.Status == domain.RequestSubmitted {
 		_ = s.requests.UpdateStatus(requestID, domain.RequestInProcess)
 	}
+
+	// Slanje eventa ka ZZS-u
+	if s.zzsClient != nil {
+		event := &domain.IntegrationEvent{
+			EventID:   uuid.NewString(),
+			EventType: domain.EventTypePaymentCompleted,
+			RequestID: requestID,
+			CitizenID: req.CitizenID,
+			Amount:    &p.Amount,
+			Timestamp: time.Now().UTC(),
+		}
+		go func() {
+			if err := s.zzsClient.SendEvent(event); err != nil {
+				log.Printf("[ERROR] Failed to send PAYMENT_COMPLETED event: %v", err)
+			}
+		}()
+	}
+
 	return p, nil
 }
 
