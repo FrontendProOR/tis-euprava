@@ -30,4 +30,11 @@ export const MUPApi = {
   // Certificates
   listCertificates: () => http.get('/api/certificates'),
   getCertificate: (requestId: string) => http.get(`/api/requests/${requestId}/certificate`, { responseType: 'arraybuffer' }),
+
+  // Offenses (violations / crimes)
+  listOffenses: (citizenId?: string) => http.get('/api/offenses', { params: { citizenId } }),
+  listMyOffenses: () => http.get('/api/offenses/mine'),
+  addAggregateOffense: (data: any) => http.post('/api/offenses/aggregate', data),
+  addIndividualOffense: (data: any) => http.post('/api/offenses', data),
+  payOffense: (id: string) => http.post(`/api/offenses/${id}/pay`),
 }

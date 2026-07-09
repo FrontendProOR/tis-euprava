@@ -99,6 +99,10 @@ func AppointmentByID(svc *service.AppointmentService) http.Handler {
 					writeError(w, http.StatusNotFound, "appointment not found")
 					return
 				}
+				if errors.Is(err, service.ErrFineAppointmentNonCancelable) {
+					writeError(w, http.StatusConflict, err.Error())
+					return
+				}
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return
 			}

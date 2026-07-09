@@ -11,6 +11,10 @@ const (
 	RequestRejected  RequestStatus = "REJECTED"
 )
 
+// RequestTypeFinePayment is a special request type created when a citizen pays an
+// offense fine. It bypasses the document fee map and the officer workflow.
+const RequestTypeFinePayment = "PLACANJE_KAZNE"
+
 type ServiceRequest struct {
 	ID           string               `json:"id" db:"id"`
 	CitizenID    string               `json:"citizen_id" db:"citizen_id"`

@@ -17,6 +17,7 @@ func RegisterRoutes(
 	certSvc *service.CertificateService,
 	statsSvc *service.StatsService,
 	reportSvc *service.ZZSReportService,
+	offenseSvc *service.OffenseService,
 ) {
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -37,6 +38,12 @@ func RegisterRoutes(
 	mux.Handle("/api/payments", auth(handlers.Payments(paySvc, citizenSvc)))
 
 	mux.Handle("/api/certificates", auth(handlers.Certificates(certSvc, citizenSvc)))
+
+	// Offenses (violations / crimes): officer entry + citizen view/pay.
+	mux.Handle("/api/offenses", auth(handlers.Offenses(offenseSvc)))
+	mux.Handle("/api/offenses/aggregate", auth(handlers.OffenseAggregate(offenseSvc)))
+	mux.Handle("/api/offenses/mine", auth(handlers.OffensesMine(offenseSvc, citizenSvc)))
+	mux.Handle("/api/offenses/", auth(handlers.OffenseByID(offenseSvc, citizenSvc)))
 
 	// Integration endpoints consumed by the ZZS service (aggregated, non-personal data).
 	mux.Handle("/api/integration/violations", auth(handlers.IntegrationViolations(statsSvc)))

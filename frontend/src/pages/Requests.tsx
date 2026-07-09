@@ -2,6 +2,7 @@ import React, { useContext, useEffect, useMemo, useState } from 'react'
 import { AuthContext } from '../auth/context/AuthContext'
 import { MUPApi } from '../api/mup.api'
 import { canApproveRequest, canCitizenRejectRequest, canMoveRequestToInProcess, canRejectRequest, formatCurrency, formatRequestType, getNextStepText, getRequestFee, getRequestDisplayName, REQUEST_STATUS_LABELS, REQUEST_TYPE_OPTIONS } from '../shared/utils/requestWorkflow'
+import { KIND_LABEL, labelForOffenseType } from '../shared/utils/offenses'
 import '../styles/dashboard.css'
 
 export default function Requests() {
@@ -20,6 +21,31 @@ export default function Requests() {
   const [submitLoading, setSubmitLoading] = useState(false)
   const [statusLoadingId, setStatusLoadingId] = useState('')
   const [form, setForm] = useState({ selectedTypes: [] as string[], requestedDate: '' })
+  const [offenses, setOffenses] = useState<any[]>([])
+  const [payingId, setPayingId] = useState('')
+
+  const loadOffenses = async () => {
+    if (!isCitizen) return
+    try {
+      const res = await MUPApi.listMyOffenses()
+      setOffenses(Array.isArray(res.data) ? res.data : [])
+    } catch {
+      setOffenses([])
+    }
+  }
+
+  const handlePayOffense = async (id: string) => {
+    setPayingId(id)
+    setError('')
+    try {
+      await MUPApi.payOffense(id)
+      await refreshWorkflowData()
+    } catch (err: any) {
+      setError(err?.response?.data?.error || err?.message || 'Plaćanje kazne nije uspelo')
+    } finally {
+      setPayingId('')
+    }
+  }
 
   const loadRequests = async () => {
     setLoading(true)
@@ -57,7 +83,7 @@ export default function Requests() {
   }
 
   const refreshWorkflowData = async () => {
-    await Promise.all([loadRequests(), loadPayments(), loadAppointments()])
+    await Promise.all([loadRequests(), loadPayments(), loadAppointments(), loadOffenses()])
   }
 
   useEffect(() => {
@@ -156,6 +182,7 @@ export default function Requests() {
   const paymentByRequestId = useMemo(() => Object.fromEntries(payments.map((payment) => [payment.requestId ?? payment.request_id, payment])), [payments])
   const appointmentByRequestId = useMemo(() => Object.fromEntries(appointments.map((appointment) => [appointment.requestId ?? appointment.request_id, appointment])), [appointments])
   const titleCount = useMemo(() => requests.length, [requests])
+  const unpaidOffenses = useMemo(() => offenses.filter((o) => o.status !== 'PAID' && Number(o.fineAmount) > 0), [offenses])
 
   const handleStatusUpdate = async (requestId: string, status: string) => {
     setStatusLoadingId(requestId + status)
@@ -255,6 +282,44 @@ export default function Requests() {
         </div>
       )}
 
+      {isCitizen && (
+        <div className="table-container">
+          <div className="table-header"><h2>Neplaćene kazne ({unpaidOffenses.length})</h2></div>
+          {unpaidOffenses.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon">✅</div>
+              <div className="empty-state-text">Nemate neplaćenih kazni</div>
+            </div>
+          ) : (
+            <div className="table-wrapper">
+              <table>
+                <thead>
+                  <tr><th>Vrsta</th><th>Tip</th><th>Datum</th><th>Iznos</th><th>Akcija</th></tr>
+                </thead>
+                <tbody>
+                  {unpaidOffenses.map((o) => (
+                    <tr key={o.id}>
+                      <td>{KIND_LABEL[o.kind] ?? o.kind}</td>
+                      <td>{labelForOffenseType(o.offenseType)}</td>
+                      <td>{o.referenceDate ? new Date(o.referenceDate).toLocaleDateString('sr-RS') : '—'}</td>
+                      <td>{formatCurrency(o.fineAmount)}</td>
+                      <td>
+                        <button className="btn btn-primary btn-sm" disabled={payingId === o.id} onClick={() => handlePayOffense(o.id)}>
+                          {payingId === o.id ? 'Plaćanje...' : 'Plati'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="empty-state-subtext" style={{ padding: '10px 20px' }}>
+            Plaćanjem se automatski zakazuje termin koji <strong>ne može</strong> da se otkaže.
+          </div>
+        </div>
+      )}
+
       <div className="table-container">
         <div className="table-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2>Lista zahteva ({titleCount})</h2>
@@ -291,7 +356,7 @@ export default function Requests() {
                 {requests.map((r) => (
                   <tr key={r.id}>
                     <td>{getRequestDisplayName(r)}</td>
-                    <td>{formatCurrency(getRequestFee(r.type))}</td>
+                    <td>{getRequestFee(r.type) != null ? formatCurrency(getRequestFee(r.type)) : formatCurrency(paymentByRequestId[r.id]?.amount)}</td>
                     <td>{paymentByRequestId[r.id]?.status === 'PAID' ? 'Plaćeno' : 'Nije plaćeno'}</td>
                     <td>{appointmentByRequestId[r.id] && appointmentByRequestId[r.id]?.status !== 'CANCELLED' ? new Date(appointmentByRequestId[r.id].dateTime ?? appointmentByRequestId[r.id].date_time).toLocaleString('sr-RS') : 'Nije zakazan'}</td>
                     <td>{(r.submittedAt ?? r.submitted_at) ? new Date(r.submittedAt ?? r.submitted_at).toLocaleString('sr-RS') : '-'}</td>

@@ -33,8 +33,11 @@ export const getRequestDisplayName = (request: any) => {
   return fullName ? `${typeLabel} - ${fullName}` : typeLabel
 }
 
+export const FINE_PAYMENT_TYPE = 'PLACANJE_KAZNE'
+
 export const formatRequestType = (type?: string) => {
   if (!type) return '-'
+  if (type === FINE_PAYMENT_TYPE) return 'Plaćanje kazne'
   return REQUEST_TYPE_OPTIONS.find((item) => item.value === type)?.label ?? type
 }
 
@@ -85,6 +88,7 @@ export const canCitizenRejectRequest = (request: any) => request?.status !== 'RE
 
 export const getNextStepText = (request: any, payment?: any, appointment?: any) => {
   if (!request) return '-'
+  if (request.type === FINE_PAYMENT_TYPE) return 'Kazna plaćena'
   if (request.status === 'REJECTED') return 'Zahtev je odbijen'
   if (request.status === 'APPROVED') return payment?.status === 'PAID' ? 'Sertifikat je dostupan' : 'Čeka se uplata'
   if (payment?.status !== 'PAID') return 'Potrebno je izvršiti uplatu'
@@ -93,5 +97,6 @@ export const getNextStepText = (request: any, payment?: any, appointment?: any) 
 }
 
 export const canDownloadCertificate = (request: any, payment?: any) => {
+  if (request?.type === FINE_PAYMENT_TYPE) return false
   return request?.status === 'APPROVED' && payment?.status === 'PAID'
 }

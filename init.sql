@@ -155,6 +155,25 @@ CREATE INDEX IF NOT EXISTS idx_mup_crime_records_ref_date ON mup_crime_records(r
 CREATE INDEX IF NOT EXISTS idx_mup_crime_records_region ON mup_crime_records(region);
 CREATE INDEX IF NOT EXISTS idx_zzs_reports_report_id ON zzs_reports(report_id);
 
+-- Individual offenses committed by a specific citizen (recorded by a MUP officer).
+CREATE TABLE IF NOT EXISTS mup_citizen_offenses (
+    id VARCHAR(36) PRIMARY KEY,
+    citizen_id VARCHAR(36) NOT NULL REFERENCES citizens(id) ON DELETE CASCADE,
+    kind VARCHAR(20) NOT NULL,                       -- VIOLATION | CRIME
+    offense_type VARCHAR(255) NOT NULL,
+    region VARCHAR(255),
+    municipality VARCHAR(255),
+    description TEXT,
+    fine_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'UNPAID',    -- UNPAID | PAID
+    reference_date DATE NOT NULL,
+    request_id VARCHAR(36),                          -- set when paid through a service request
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_mup_offenses_citizen ON mup_citizen_offenses(citizen_id);
+CREATE INDEX IF NOT EXISTS idx_mup_offenses_kind ON mup_citizen_offenses(kind);
+CREATE INDEX IF NOT EXISTS idx_mup_offenses_ref_date ON mup_citizen_offenses(reference_date);
+
 -- ============================================
 -- ZZS STATISTIKA SCHEMA
 -- ============================================
@@ -643,5 +662,11 @@ VALUES
     (gen_random_uuid(), 'KRADJA', 'Novi Sad', 'Petrovaradin',18, '2026-03-11'),
     (gen_random_uuid(), 'NASILJE_U_PORODICI', 'Nis', 'Medijana', 15, '2026-01-25'),
     (gen_random_uuid(), 'KRADJA', 'Nis', 'Palilula',         22, '2026-03-21');
+
+-- Seed a couple of individual offenses for demo citizen Ana Markovic (unpaid, payable).
+INSERT INTO mup_citizen_offenses (id, citizen_id, kind, offense_type, region, municipality, description, fine_amount, status, reference_date)
+VALUES
+    (gen_random_uuid(), 'aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaaa1', 'VIOLATION', 'PREKORACENJE_BRZINE', 'Beograd', 'Savski venac', 'Prekoracenje brzine za 20 km/h', 8000, 'UNPAID', '2026-05-10'),
+    (gen_random_uuid(), 'aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaaa1', 'CRIME', 'KRADJA', 'Beograd', 'Savski venac', 'Sitna kradja u prodavnici', 15000, 'UNPAID', '2026-04-02');
 
 COMMIT;

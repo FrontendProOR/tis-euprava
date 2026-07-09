@@ -11,6 +11,8 @@ import (
 	"tis-euprava/mup-gradjani/internal/repository"
 )
 
+var ErrFineAppointmentNonCancelable = errors.New("termin za plaćanje kazne se ne može otkazati")
+
 type AppointmentService struct {
 	repo     repository.AppointmentRepository
 	requests repository.RequestRepository
@@ -70,4 +72,14 @@ func (s *AppointmentService) ListByCitizen(citizenID string) ([]domain.Appointme
 	return s.repo.FindByCitizenID(citizenID)
 }
 
-func (s *AppointmentService) Cancel(id string) error { return s.repo.Delete(id) }
+func (s *AppointmentService) Cancel(id string) error {
+	appt, err := s.repo.FindByID(id)
+	if err != nil {
+		return err
+	}
+	// Fine-payment appointments are mandatory and cannot be canceled.
+	if req, reqErr := s.requests.FindByID(appt.RequestID); reqErr == nil && req.Type == domain.RequestTypeFinePayment {
+		return ErrFineAppointmentNonCancelable
+	}
+	return s.repo.Delete(id)
+}

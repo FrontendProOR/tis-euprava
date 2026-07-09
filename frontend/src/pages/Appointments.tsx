@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react'
 import { AuthContext } from '../auth/context/AuthContext'
 import { MUPApi } from '../api/mup.api'
-import { canScheduleAppointment, getRequestDisplayName } from '../shared/utils/requestWorkflow'
+import { canScheduleAppointment, getRequestDisplayName, FINE_PAYMENT_TYPE } from '../shared/utils/requestWorkflow'
 import { getAvailableSlots, formatTimeSlot, getNextAvailableDates, formatDateForDisplay, formatDateInputValue } from '../shared/utils/appointmentUtils'
 import '../styles/dashboard.css'
 
@@ -267,7 +267,9 @@ export default function Appointments() {
                     </td>
                     <td>
                       {isCitizen && (
-                        <button className="btn btn-danger btn-sm" onClick={() => handleCancel(a.id)}>Otkaži</button>
+                        requestById[a.requestId ?? a.request_id]?.type === FINE_PAYMENT_TYPE
+                          ? <span className="empty-state-subtext">Obavezan — bez otkazivanja</span>
+                          : <button className="btn btn-danger btn-sm" onClick={() => handleCancel(a.id)}>Otkaži</button>
                       )}
                     </td>
                   </tr>

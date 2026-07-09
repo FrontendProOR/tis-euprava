@@ -67,6 +67,16 @@ func (r *PostgresAppointmentRepository) FindByRequestID(requestID string) (*doma
 	return &a, nil
 }
 
+func (r *PostgresAppointmentRepository) FindByID(id string) (*domain.Appointment, error) {
+	var a domain.Appointment
+	err := r.db.QueryRow(`SELECT id, citizen_id, request_id, date_time, police_station, status FROM appointments WHERE id=$1`, id).
+		Scan(&a.ID, &a.CitizenID, &a.RequestID, &a.DateTime, &a.PoliceStation, &a.Status)
+	if err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
 func (r *PostgresAppointmentRepository) Delete(id string) error {
 	res, err := r.db.Exec(`DELETE FROM appointments WHERE id=$1`, id)
 	if err != nil {

@@ -3,6 +3,8 @@ import { AuthContext } from '../auth/context/AuthContext'
 import { MUPApi } from '../api/mup.api'
 import { validateProfile, validateJMBG, validatePhoneNumber, validateDateOfBirth, validateCity, validatePostalCode, validateEmail, validateFirstName, validateLastName } from '../shared/utils/validation'
 import type { ValidationError } from '../shared/utils/validation'
+import { KIND_LABEL, labelForOffenseType } from '../shared/utils/offenses'
+import { formatCurrency } from '../shared/utils/requestWorkflow'
 import '../styles/dashboard.css'
 
 const EMPTY_PROFILE = {
@@ -28,6 +30,14 @@ export default function ProfilePage() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [validationErrors, setValidationErrors] = useState<ValidationError>({})
+  const [offenses, setOffenses] = useState<any[]>([])
+
+  useEffect(() => {
+    if (!isCitizen) return
+    MUPApi.listMyOffenses()
+      .then((r) => setOffenses(Array.isArray(r.data) ? r.data : []))
+      .catch(() => setOffenses([]))
+  }, [isCitizen, auth?.user?.id])
 
   // Load from localStorage or from API
   useEffect(() => {
@@ -372,6 +382,36 @@ export default function ProfilePage() {
             </button>
           </div>
         </form>
+      </div>
+
+      <div className="table-container">
+        <div className="table-header"><h2>Moji prekršaji i krivična dela ({offenses.length})</h2></div>
+        <div className="table-wrapper">
+          <table>
+            <thead>
+              <tr><th>Vrsta</th><th>Tip</th><th>Datum</th><th>Opis</th><th>Iznos kazne</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {offenses.length === 0 ? (
+                <tr><td colSpan={6}>Nemate evidentiranih prekršaja ni krivičnih dela.</td></tr>
+              ) : offenses.map((o) => (
+                <tr key={o.id}>
+                  <td>{KIND_LABEL[o.kind] ?? o.kind}</td>
+                  <td>{labelForOffenseType(o.offenseType)}</td>
+                  <td>{o.referenceDate ? new Date(o.referenceDate).toLocaleDateString('sr-RS') : '—'}</td>
+                  <td>{o.description || '—'}</td>
+                  <td>{formatCurrency(o.fineAmount)}</td>
+                  <td>{o.status === 'PAID' ? '✅ Plaćeno' : '⏳ Neplaćeno'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {offenses.some((o) => o.status !== 'PAID' && Number(o.fineAmount) > 0) && (
+          <div className="empty-state-subtext" style={{ padding: '12px 20px' }}>
+            Neplaćene kazne možete platiti na stranici <strong>„Zahtevi"</strong>.
+          </div>
+        )}
       </div>
     </div>
   )

@@ -36,6 +36,7 @@ func main() {
 	certificateRepo := repository.NewPostgresCertificateRepository(db)
 	statsRepo := repository.NewPostgresStatsRepository(db)
 	zzsReportRepo := repository.NewPostgresZZSReportRepository(db)
+	offenseRepo := repository.NewPostgresOffenseRepository(db)
 
 	// Integration clients
 	zzsClient := integration.NewZZSClient(cfg.ZZSBaseURL)
@@ -55,6 +56,7 @@ func main() {
 	)
 	statsService := service.NewStatsService(statsRepo)
 	zzsReportService := service.NewZZSReportService(zzsReportRepo)
+	offenseService := service.NewOffenseService(offenseRepo, statsRepo, requestRepo, paymentRepo, appointmentRepo)
 
 	// Router
 	mux := http.NewServeMux()
@@ -68,6 +70,7 @@ func main() {
 		certificateService,
 		statsService,
 		zzsReportService,
+		offenseService,
 	)
 	c := cors.New(cors.Options{
 		AllowedOrigins: []string{
