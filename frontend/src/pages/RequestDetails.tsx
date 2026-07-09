@@ -10,6 +10,7 @@ export default function RequestDetails() {
   const [request, setRequest] = useState<any>(null)
   const [payment, setPayment] = useState<any>(null)
   const [appointment, setAppointment] = useState<any>(null)
+  const [certificate, setCertificate] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -23,10 +24,11 @@ export default function RequestDetails() {
     setLoading(true)
     setError('')
     try {
-      const [reqRes, payRes, appRes] = await Promise.all([
+      const [reqRes, payRes, appRes, certRes] = await Promise.all([
         MUPApi.getRequest(id!),
         MUPApi.getPaymentByRequest(id!).catch(() => null),
         MUPApi.listAppointments().catch(() => null),
+        MUPApi.listCertificates().catch(() => null),
       ])
 
       setRequest(reqRes.data)
@@ -35,6 +37,11 @@ export default function RequestDetails() {
       if (appRes && Array.isArray(appRes.data)) {
         const apt = appRes.data.find((a: any) => (a.requestId === id || a.request_id === id))
         if (apt) setAppointment(apt)
+      }
+
+      if (certRes && Array.isArray(certRes.data)) {
+        const cert = certRes.data.find((item: any) => (item.requestId === id || item.request_id === id))
+        if (cert) setCertificate(cert)
       }
     } catch (err: any) {
       setError(err?.response?.data?.error || 'Nije moguće učitati detalje zahteva')
@@ -62,6 +69,33 @@ export default function RequestDetails() {
       </div>
     )
   }
+
+  const documentData = request.documentData ?? request.document_data ?? null
+  const isUrgent = Boolean(documentData?.isUrgent ?? documentData?.is_urgent)
+  const note = documentData?.reason || ''
+
+  const timeline = [
+    {
+      title: 'Zahtev podnet',
+      done: Boolean(request.submittedAt || request.submitted_at),
+      note: request.submittedAt || request.submitted_at ? new Date(request.submittedAt || request.submitted_at).toLocaleString('sr-RS') : 'Čeka unos',
+    },
+    {
+      title: 'Plaćanje evidentirano',
+      done: Boolean(payment?.status === 'PAID'),
+      note: payment?.status === 'PAID' ? `${formatCurrency(payment.amount)} · ${new Date(payment.paidAt || payment.paid_at || Date.now()).toLocaleString('sr-RS')}` : 'Čeka uplatu',
+    },
+    {
+      title: 'Termin zakazan',
+      done: Boolean(appointment && appointment.status !== 'CANCELLED'),
+      note: appointment && appointment.status !== 'CANCELLED' ? new Date(appointment.dateTime || appointment.date_time).toLocaleString('sr-RS') : 'Čeka zakazivanje',
+    },
+    {
+      title: 'Sertifikat izdat',
+      done: Boolean(certificate),
+      note: certificate?.issuedAt || certificate?.issued_at ? new Date(certificate.issuedAt || certificate.issued_at).toLocaleString('sr-RS') : 'Čeka izdavanje',
+    },
+  ]
 
   return (
     <div className="dashboard">
@@ -111,6 +145,18 @@ export default function RequestDetails() {
             <div className="form-label">Sledeći korak</div>
             <div style={{ fontSize: '14px', marginTop: '4px', fontWeight: 500 }}>
               {getNextStepText(request, payment, appointment)}
+            </div>
+          </div>
+          <div>
+            <div className="form-label">Hitnost</div>
+            <div style={{ marginTop: '4px' }}>
+              {isUrgent ? <span className="status-badge badge-approved">HITNO</span> : 'Nije označeno kao hitno'}
+            </div>
+          </div>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <div className="form-label">Poruka / napomena</div>
+            <div style={{ fontSize: '14px', marginTop: '4px', whiteSpace: 'pre-wrap' }}>
+              {note || 'Nema dodatne poruke uz zahtev'}
             </div>
           </div>
         </div>
@@ -182,12 +228,40 @@ export default function RequestDetails() {
         <div className="table-container" style={{ marginTop: '20px' }}>
           <div className="table-header"><h2>📎 Dodatni podaci</h2></div>
           <div style={{ padding: '20px' }}>
+            <div style={{ display: 'grid', gap: '12px', marginBottom: '12px' }}>
+              <div>
+                <div className="form-label">Hitno</div>
+                <div>{isUrgent ? 'Da' : 'Ne'}</div>
+              </div>
+              <div>
+                <div className="form-label">Poruka</div>
+                <div style={{ whiteSpace: 'pre-wrap' }}>{note || '-'}</div>
+              </div>
+            </div>
             <pre style={{ background: '#f5f5f5', padding: '12px', borderRadius: '6px', overflow: 'auto', fontSize: '12px', maxHeight: '400px' }}>
-              {JSON.stringify(request.documentData, null, 2)}
+              {JSON.stringify(documentData, null, 2)}
             </pre>
           </div>
         </div>
       )}
+
+      <div className="table-container" style={{ marginTop: '20px' }}>
+        <div className="table-header"><h2>🕒 Istorija aktivnosti</h2></div>
+        <div style={{ padding: '20px', display: 'grid', gap: '12px' }}>
+          {timeline.map((item) => (
+            <div key={item.title} style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', padding: '12px 14px', borderRadius: '8px', background: item.done ? '#eef8f1' : '#f6f6f6' }}>
+              <div style={{ width: '12px', height: '12px', borderRadius: '50%', marginTop: '6px', background: item.done ? '#2f855a' : '#a0aec0', flexShrink: 0 }} />
+              <div>
+                <div style={{ fontWeight: 600 }}>{item.title}</div>
+                <div style={{ fontSize: '14px', color: '#4a5568', marginTop: '2px' }}>{item.note}</div>
+              </div>
+            </div>
+          ))}
+          <div style={{ fontSize: '14px', color: '#4a5568' }}>
+            Napomena: ako je zahtev hitan ili ima dodatnu napomenu, to se vidi u delu sa dodatnim podacima.
+          </div>
+        </div>
+      </div>
 
       <div style={{ marginTop: '20px' }}>
         <button className="btn btn-secondary" onClick={() => navigate(-1)}>← Nazad na zahteve</button>

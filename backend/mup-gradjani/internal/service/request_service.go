@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"log"
+	"strings"
 	"time"
 
 	"tis-euprava/mup-gradjani/internal/domain"
@@ -33,17 +34,21 @@ func (s *RequestService) SetZZSClient(client *integration.ZZSClient) {
 	s.zzsClient = client
 }
 
-func (s *RequestService) CreateRequest(citizenID string, reqType string) (*domain.ServiceRequest, error) {
+func (s *RequestService) CreateRequest(citizenID string, reqType string, docData *domain.DocumentRequestData) (*domain.ServiceRequest, error) {
 	if _, ok := FeeForRequestType(reqType); !ok {
 		return nil, errors.New("unsupported request type")
 	}
+	if docData != nil {
+		docData.Reason = strings.TrimSpace(docData.Reason)
+	}
 
 	req := &domain.ServiceRequest{
-		ID:          uuid.NewString(),
-		CitizenID:   citizenID,
-		Type:        reqType,
-		Status:      domain.RequestSubmitted,
-		SubmittedAt: time.Now().UTC(),
+		ID:           uuid.NewString(),
+		CitizenID:    citizenID,
+		Type:         reqType,
+		Status:       domain.RequestSubmitted,
+		SubmittedAt:  time.Now().UTC(),
+		DocumentData: docData,
 	}
 
 	if err := s.repo.Create(req); err != nil {
@@ -132,7 +137,7 @@ func (s *RequestService) UpdateStatus(id string, status string) (*time.Time, err
 		}
 	case domain.RequestRejected:
 		if current.Status == domain.RequestApproved {
-			return nil, errors.New("approved request cannot be rejected")
+			return nil, errors.New("request can be canceled only before approval")
 		}
 	}
 

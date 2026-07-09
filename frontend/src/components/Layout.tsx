@@ -1,6 +1,7 @@
 ﻿import { useContext } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import { AuthContext } from '../auth/context/AuthContext'
+import { SSOApi } from '../api/sso.api'
 import ServiceSwitcher from './ServiceSwitcher'
 import '../styles/layout.css'
 
@@ -53,7 +54,22 @@ const Layout = () => {
   const location = useLocation()
   const isCitizen = auth?.user?.role === 'CITIZEN'
 
-  const handleLogout = () => {
+  const roleLabel = auth?.user?.role === 'MUP_OFFICER'
+    ? 'MUP službenik'
+    : auth?.user?.role === 'ZZS_ANALYST'
+      ? 'ZZS analitičar'
+      : 'Građanin'
+
+  const fullName = auth?.user?.firstName && auth?.user?.lastName
+    ? `${auth.user.firstName} ${auth.user.lastName}`
+    : ''
+
+  const handleLogout = async () => {
+    try {
+      await SSOApi.logout()
+    } catch {
+      // Local cleanup below is authoritative even if remote logout fails.
+    }
     auth?.logout()
     window.location.href = '/login'
   }
@@ -64,7 +80,6 @@ const Layout = () => {
 
   const serviceBadgeClass = (auth?.service === 'MUP' ? 'mup' : 'zzs')
   const initials = auth?.user?.username?.charAt(0)?.toUpperCase() ?? '?'
-  const roleLabel = isCitizen ? 'Građanin' : 'Službenik'
   const pageTitle = PAGE_TITLES[location.pathname] ?? 'e-Uprava Portal'
 
   return (
@@ -118,9 +133,15 @@ const Layout = () => {
             <span className="header-page-title">{pageTitle}</span>
           </div>
           <div className="header-right">
-            {auth?.user?.firstName && (
+            <span className="header-user-name">
+              Korisnik: <strong>{auth?.user?.username || '-'}</strong>
+            </span>
+            <span className="header-user-name">
+              Uloga: <strong>{roleLabel}</strong>
+            </span>
+            {fullName && (
               <span className="header-user-name">
-                {auth.user.firstName} {auth.user.lastName}
+                Ime i prezime: <strong>{fullName}</strong>
               </span>
             )}
             <button className="btn btn-secondary btn-sm" onClick={handleLogout}>

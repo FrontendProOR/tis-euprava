@@ -6,12 +6,15 @@ import (
 	"strings"
 	"time"
 
+	"tis-euprava/mup-gradjani/internal/domain"
 	"tis-euprava/mup-gradjani/internal/service"
 )
 
 type createRequestDTO struct {
 	CitizenID string `json:"citizenId"`
 	Type      string `json:"type"`
+	Reason    string `json:"reason,omitempty"`
+	IsUrgent  bool   `json:"isUrgent,omitempty"`
 }
 
 type requestResponse struct {
@@ -47,7 +50,10 @@ func Requests(svc *service.RequestService, citizenSvc *service.CitizenService) h
 				dto.CitizenID = citizen.ID
 			}
 
-			req, err := svc.CreateRequest(dto.CitizenID, dto.Type)
+			req, err := svc.CreateRequest(dto.CitizenID, dto.Type, &domain.DocumentRequestData{
+				Reason:   strings.TrimSpace(dto.Reason),
+				IsUrgent: dto.IsUrgent,
+			})
 			if err != nil {
 				writeError(w, http.StatusInternalServerError, err.Error())
 				return

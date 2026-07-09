@@ -263,6 +263,18 @@ textarea {
   color: var(--error);
 }
 
+.integration-json {
+  margin: 0;
+  background: #f7f9fd;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  overflow-x: auto;
+}
+
 @media (max-width: 900px) {
   .form-row,
   .form-row-3 {

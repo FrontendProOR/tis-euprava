@@ -29,7 +29,7 @@ func ReceiveMupEvent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Logovanje event-a
-	log.Printf("[ZZS] Primljen event: tip=%s, zahtev=%s, gradjanin=%s, timestamp=%v",
+	log.Printf("[ZZS] Primljen event: tip=%s, zahtev=%s, gradjanin=%s, eventID=%s",
 		event.EventType, event.RequestID, event.CitizenID, event.EventID)
 
 	w.Header().Set("Content-Type", "application/json")

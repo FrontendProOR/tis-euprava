@@ -30,7 +30,7 @@ func RegisterRoutes(
 	mux.Handle("/api/citizens/", auth(handlers.CitizenByID(citizenSvc)))
 
 	mux.Handle("/api/appointments", auth(handlers.Appointments(apptSvc, citizenSvc)))
-	mux.Handle("/api/appointments/", auth(handlers.AppointmentByID(apptSvc)))
+	mux.Handle("/api/appointments/", auth(handlers.AppointmentByID(apptSvc, citizenSvc)))
 
 	mux.Handle("/api/payments", auth(handlers.Payments(paySvc, citizenSvc)))
 

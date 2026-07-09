@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AuthContext } from '../auth/context/AuthContext'
 import { MUPApi } from '../api/mup.api'
 import { canApproveRequest, canCitizenRejectRequest, canMoveRequestToInProcess, canRejectRequest, formatCurrency, formatRequestType, getNextStepText, getRequestFee, getRequestDisplayName, REQUEST_STATUS_LABELS, REQUEST_TYPE_OPTIONS } from '../shared/utils/requestWorkflow'
@@ -19,7 +20,7 @@ export default function Requests() {
   const [submitError, setSubmitError] = useState('')
   const [submitLoading, setSubmitLoading] = useState(false)
   const [statusLoadingId, setStatusLoadingId] = useState('')
-  const [form, setForm] = useState({ selectedTypes: [] as string[], requestedDate: '' })
+  const [form, setForm] = useState({ selectedTypes: [] as string[], reason: '', isUrgent: false })
 
   const loadRequests = async () => {
     setLoading(true)
@@ -118,16 +119,6 @@ export default function Requests() {
       return
     }
 
-    if (form.requestedDate) {
-      const selectedDate = new Date(form.requestedDate)
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      if (selectedDate < today) {
-        setSubmitError('Datum ne može biti u prošlosti')
-        return
-      }
-    }
-
     setSubmitLoading(true)
     try {
       // Submit requests for all selected document types
@@ -135,10 +126,12 @@ export default function Requests() {
         MUPApi.createRequest({
           citizenId: selectedCitizenId,
           type: type,
+          reason: form.reason.trim(),
+          isUrgent: form.isUrgent,
         })
       )
       await Promise.all(promises)
-      setForm({ selectedTypes: [], requestedDate: '' })
+      setForm({ selectedTypes: [], reason: '', isUrgent: false })
       await refreshWorkflowData()
     } catch (err: any) {
       const status = err?.response?.status
@@ -176,6 +169,12 @@ export default function Requests() {
         <h1>📋 Zahtevi za dokumente</h1>
         <p>{isOfficer ? 'Pregled svih zahteva i obrada statusa' : 'Podnošenje i pregled statusa zahteva'}</p>
       </div>
+
+      {isCitizen && (
+        <div className="alert alert-info" style={{ maxWidth: '760px', marginBottom: '16px' }}>
+          Zahtev može da se otkaže samo dok nije odobren. Kada službenik odobri zahtev, ili kada bude izdat sertifikat, otkazivanje više nije moguće.
+        </div>
+      )}
 
       {isCitizen && (
         <div className="table-container" style={{ maxWidth: '760px' }}>
@@ -235,15 +234,26 @@ export default function Requests() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Datum zahteva</label>
-              <input
-                type="date"
+              <label className="form-label">Dopuna / napomena uz zahtev</label>
+              <textarea
                 className="form-input"
-                value={form.requestedDate}
-                onChange={(e) => setForm((prev) => ({ ...prev, requestedDate: e.target.value }))}
-                min={new Date().toISOString().slice(0, 10)}
-                title="Izaberite datum (ne može biti u prošlosti)"
+                rows={3}
+                value={form.reason}
+                onChange={(e) => setForm((prev) => ({ ...prev, reason: e.target.value }))}
+                placeholder="Napišite kratko šta dopunjujete ili objašnjavate"
               />
+            </div>
+
+            <div className="form-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
+              <input
+                id="urgent-request"
+                type="checkbox"
+                checked={form.isUrgent}
+                onChange={(e) => setForm((prev) => ({ ...prev, isUrgent: e.target.checked }))}
+              />
+              <label className="form-label" htmlFor="urgent-request" style={{ marginBottom: 0 }}>
+                Označi kao hitno
+              </label>
             </div>
 
             <div>
@@ -277,6 +287,8 @@ export default function Requests() {
               <thead>
                 <tr>
                   <th>Tip</th>
+                  <th>Napomena</th>
+                  <th>Hitno</th>
                   <th>Taksa</th>
                   <th>Plaćanje</th>
                   <th>Termin</th>
@@ -284,6 +296,7 @@ export default function Requests() {
                   <th>Status</th>
                   <th>Sledeći korak</th>
                   {!isCitizen && <th>Obrada</th>}
+                  <th>Detalji</th>
                   {isCitizen && <th>Akcija</th>}
                 </tr>
               </thead>
@@ -291,6 +304,14 @@ export default function Requests() {
                 {requests.map((r) => (
                   <tr key={r.id}>
                     <td>{getRequestDisplayName(r)}</td>
+                    <td style={{ maxWidth: '240px' }}>
+                      {r.documentData?.reason || r.document_data?.reason || '—'}
+                    </td>
+                    <td>
+                      {(r.documentData?.isUrgent || r.document_data?.isUrgent || r.documentData?.is_urgent || r.document_data?.is_urgent)
+                        ? <span className="status-badge badge-approved">HITNO</span>
+                        : 'Ne'}
+                    </td>
                     <td>{formatCurrency(getRequestFee(r.type))}</td>
                     <td>{paymentByRequestId[r.id]?.status === 'PAID' ? 'Plaćeno' : 'Nije plaćeno'}</td>
                     <td>{appointmentByRequestId[r.id] && appointmentByRequestId[r.id]?.status !== 'CANCELLED' ? new Date(appointmentByRequestId[r.id].dateTime ?? appointmentByRequestId[r.id].date_time).toLocaleString('sr-RS') : 'Nije zakazan'}</td>
@@ -322,6 +343,11 @@ export default function Requests() {
                         </div>
                       </td>
                     )}
+                    <td>
+                      <Link to={`/requests/${r.id}`} className="btn btn-secondary btn-sm" style={{ textDecoration: 'none', display: 'inline-block' }}>
+                        Istorija
+                      </Link>
+                    </td>
                     {isCitizen && (
                       <td>
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>

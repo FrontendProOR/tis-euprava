@@ -9,7 +9,6 @@ import (
 
 	"tis-euprava/mup-gradjani/internal/api"
 	"tis-euprava/mup-gradjani/internal/config"
-	"tis-euprava/mup-gradjani/internal/integration"
 	"tis-euprava/mup-gradjani/internal/repository"
 	"tis-euprava/mup-gradjani/internal/service"
 )
@@ -35,16 +34,11 @@ func main() {
 	paymentRepo := repository.NewPostgresPaymentRepository(db)
 	certificateRepo := repository.NewPostgresCertificateRepository(db)
 
-	// Integration clients
-	zzsClient := integration.NewZZSClient(cfg.ZZSBaseURL)
-
 	// Services
 	requestService := service.NewRequestService(requestRepo, paymentRepo, appointmentRepo)
-	requestService.SetZZSClient(zzsClient)
 	citizenService := service.NewCitizenService(citizenRepo)
 	appointmentService := service.NewAppointmentService(appointmentRepo, requestRepo, paymentRepo)
 	paymentService := service.NewPaymentService(paymentRepo, requestRepo)
-	paymentService.SetZZSClient(zzsClient)
 	certificateService := service.NewCertificateService(
 		certificateRepo,
 		requestRepo,

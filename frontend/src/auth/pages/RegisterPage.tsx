@@ -306,7 +306,7 @@ const RegisterPage = () => {
               </div>
 
               <div className="form-group">
-                <label htmlFor="phoneNumber">Broj telefona</label>
+                <label htmlFor="phoneNumber">Broj telefona *</label>
                 <input
                   id="phoneNumber"
                   name="phoneNumber"
@@ -315,8 +315,9 @@ const RegisterPage = () => {
                   value={formData.phoneNumber}
                   onChange={handleChange}
                   disabled={loading}
-                  className="form-input"
+                  className={`form-input${fieldErrors.phoneNumber ? ' error' : ''}`}
                 />
+                {fieldErrors.phoneNumber && <span className="field-error">{fieldErrors.phoneNumber}</span>}
               </div>
             </div>}
 
@@ -324,7 +325,7 @@ const RegisterPage = () => {
               <div className="section-title">Adresa stanovanja</div>
               <div className="form-row-3">
                 <div className="form-group">
-                  <label htmlFor="street">Ulica</label>
+                  <label htmlFor="street">Ulica *</label>
                   <input
                     id="street"
                     name="street"
@@ -333,12 +334,13 @@ const RegisterPage = () => {
                     value={formData.street}
                     onChange={handleChange}
                     disabled={loading}
-                    className="form-input"
+                    className={`form-input${fieldErrors.street ? ' error' : ''}`}
                   />
+                  {fieldErrors.street && <span className="field-error">{fieldErrors.street}</span>}
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="streetNumber">Broj</label>
+                  <label htmlFor="streetNumber">Broj *</label>
                   <input
                     id="streetNumber"
                     name="streetNumber"
@@ -347,8 +349,9 @@ const RegisterPage = () => {
                     value={formData.streetNumber}
                     onChange={handleChange}
                     disabled={loading}
-                    className="form-input"
+                    className={`form-input${fieldErrors.streetNumber ? ' error' : ''}`}
                   />
+                  {fieldErrors.streetNumber && <span className="field-error">{fieldErrors.streetNumber}</span>}
                 </div>
 
                 <div className="form-group">
@@ -369,7 +372,7 @@ const RegisterPage = () => {
 
               <div className="form-row-2">
                 <div className="form-group">
-                  <label htmlFor="postalCode">Poštanski broj</label>
+                  <label htmlFor="postalCode">Poštanski broj *</label>
                   <input
                     id="postalCode"
                     name="postalCode"
@@ -378,12 +381,13 @@ const RegisterPage = () => {
                     value={formData.postalCode}
                     onChange={handleChange}
                     disabled={loading}
-                    className="form-input"
+                    className={`form-input${fieldErrors.postalCode ? ' error' : ''}`}
                   />
+                  {fieldErrors.postalCode && <span className="field-error">{fieldErrors.postalCode}</span>}
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="municipality">Opština</label>
+                  <label htmlFor="municipality">Opština *</label>
                   <input
                     id="municipality"
                     name="municipality"
@@ -392,8 +396,9 @@ const RegisterPage = () => {
                     value={formData.municipality}
                     onChange={handleChange}
                     disabled={loading}
-                    className="form-input"
+                    className={`form-input${fieldErrors.municipality ? ' error' : ''}`}
                   />
+                  {fieldErrors.municipality && <span className="field-error">{fieldErrors.municipality}</span>}
                 </div>
               </div>
             </div>}

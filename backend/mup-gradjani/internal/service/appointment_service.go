@@ -3,6 +3,7 @@ package service
 import (
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -71,3 +72,45 @@ func (s *AppointmentService) ListByCitizen(citizenID string) ([]domain.Appointme
 }
 
 func (s *AppointmentService) Cancel(id string) error { return s.repo.Delete(id) }
+
+func (s *AppointmentService) Reschedule(appointmentID, citizenID, policeStation string, dt time.Time) (*domain.Appointment, error) {
+	if dt.Before(time.Now()) {
+		return nil, errors.New("appointment date must be in the future")
+	}
+
+	current, err := s.repo.FindByID(appointmentID)
+	if err != nil {
+		return nil, errors.New("appointment not found")
+	}
+	if current.CitizenID != citizenID {
+		return nil, errors.New("appointment does not belong to selected citizen")
+	}
+	if current.Status == domain.AppointmentCancelled {
+		return nil, errors.New("cancelled appointment cannot be rescheduled")
+	}
+
+	req, err := s.requests.FindByID(current.RequestID)
+	if err != nil {
+		return nil, errors.New("request not found")
+	}
+	if req.Status != domain.RequestInProcess {
+		return nil, errors.New("only requests in processing can be rescheduled")
+	}
+
+	payment, err := s.payments.FindByRequestID(current.RequestID)
+	if err != nil || payment == nil || payment.Status != domain.PaymentPaid {
+		return nil, errors.New("request must be paid before rescheduling appointment")
+	}
+
+	current.DateTime = dt
+	if trimmedStation := strings.TrimSpace(policeStation); trimmedStation != "" {
+		current.PoliceStation = trimmedStation
+	}
+	current.Status = domain.AppointmentScheduled
+
+	if err := s.repo.Update(current); err != nil {
+		return nil, err
+	}
+
+	return current, nil
+}

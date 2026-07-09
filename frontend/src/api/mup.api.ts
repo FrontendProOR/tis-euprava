@@ -20,6 +20,7 @@ export const MUPApi = {
   // Appointments
   listAppointments: (citizenId?: string) => http.get('/api/appointments', { params: { citizenId } }),
   createAppointment: (data: any) => http.post('/api/appointments', data),
+  rescheduleAppointment: (id: string, data: any) => http.patch(`/api/appointments/${id}/reschedule`, data),
   cancelAppointment: (id: string) => http.delete(`/api/appointments/${id}`),
 
   // Payments

@@ -30,6 +30,10 @@ export default function Appointments() {
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [form, setForm] = useState({ requestId: '', selectedDate: '', selectedTime: '', policeStation: '' })
+  const [rescheduleTarget, setRescheduleTarget] = useState<any | null>(null)
+  const [rescheduleForm, setRescheduleForm] = useState({ selectedDate: '', selectedTime: '', policeStation: '' })
+  const [rescheduling, setRescheduling] = useState(false)
+  const [rescheduleError, setRescheduleError] = useState('')
 
   const loadRequests = async () => {
     try {
@@ -146,6 +150,54 @@ export default function Appointments() {
     }
   }
 
+  const handleStartReschedule = (appointment: any) => {
+    setRescheduleError('')
+    setRescheduleTarget(appointment)
+    const currentDate = appointment.dateTime || appointment.date_time
+    const parsed = currentDate ? new Date(currentDate) : new Date()
+    setRescheduleForm({
+      selectedDate: formatDateInputValue(parsed),
+      selectedTime: `${String(parsed.getHours()).padStart(2, '0')}:${String(parsed.getMinutes()).padStart(2, '0')}`,
+      policeStation: appointment.policeStation ?? '',
+    })
+  }
+
+  const handleReschedule = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setRescheduleError('')
+
+    if (!rescheduleTarget || !rescheduleForm.selectedDate || !rescheduleForm.selectedTime || !rescheduleForm.policeStation.trim()) {
+      setRescheduleError('Izaberite novi datum, vreme i stanicu')
+      return
+    }
+
+    const dateTimeParts = rescheduleForm.selectedDate.split('-')
+    const timeParts = rescheduleForm.selectedTime.split(':')
+    const appointmentDate = new Date(
+      parseInt(dateTimeParts[0]),
+      parseInt(dateTimeParts[1]) - 1,
+      parseInt(dateTimeParts[2]),
+      parseInt(timeParts[0]),
+      parseInt(timeParts[1]),
+      0
+    )
+
+    setRescheduling(true)
+    try {
+      await MUPApi.rescheduleAppointment(rescheduleTarget.id, {
+        dateTime: appointmentDate.toISOString(),
+        policeStation: rescheduleForm.policeStation.trim(),
+      })
+      setRescheduleTarget(null)
+      setRescheduleForm({ selectedDate: '', selectedTime: '', policeStation: '' })
+      await loadAppointments()
+    } catch (err: any) {
+      setRescheduleError(err?.response?.data?.error || err?.message || 'Greška pri pomeranju termina')
+    } finally {
+      setRescheduling(false)
+    }
+  }
+
   const handleCancel = async (id: string) => {
     try {
       await MUPApi.cancelAppointment(id)
@@ -223,6 +275,58 @@ export default function Appointments() {
             <div>
               <button className="btn btn-primary" type="submit" disabled={submitting}>{submitting ? 'Zakazivanje...' : '+ Zakaži termin'}</button>
             </div>
+            
+          </form>
+        </div>
+      )}
+
+      {isCitizen && rescheduleTarget && (
+        <div className="table-container" style={{ maxWidth: '820px' }}>
+          <div className="table-header"><h2>Promena termina</h2></div>
+          <form className="page-form" onSubmit={handleReschedule}>
+            {rescheduleError && <div className="alert alert-error">{rescheduleError}</div>}
+            <div className="alert alert-info">
+              Menjaš termin za zahtev: <strong>{getRequestDisplayName(requestById[rescheduleTarget.requestId ?? rescheduleTarget.request_id])}</strong>
+            </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Datum *</label>
+                <select className="form-select" value={rescheduleForm.selectedDate} onChange={(e) => setRescheduleForm((p) => ({ ...p, selectedDate: e.target.value, selectedTime: '' }))}>
+                  <option value="">— Izaberi datum —</option>
+                  {getNextAvailableDates().map((date) => {
+                    const dateStr = formatDateInputValue(date)
+                    return (
+                      <option key={dateStr} value={dateStr}>
+                        {formatDateForDisplay(date)}
+                      </option>
+                    )
+                  })}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Vreme *</label>
+                <select className="form-select" value={rescheduleForm.selectedTime} onChange={(e) => setRescheduleForm((p) => ({ ...p, selectedTime: e.target.value }))} disabled={!rescheduleForm.selectedDate}>
+                  <option value="">— Izaberi vreme —</option>
+                  {rescheduleForm.selectedDate && getAvailableSlots(parseLocalDate(rescheduleForm.selectedDate), appointments).map((slot) => (
+                    <option key={slot.toISOString()} value={`${String(slot.getHours()).padStart(2, '0')}:${String(slot.getMinutes()).padStart(2, '0')}`}>
+                      {formatTimeSlot(slot)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Policijska stanica *</label>
+              <input className="form-input" value={rescheduleForm.policeStation} onChange={(e) => setRescheduleForm((p) => ({ ...p, policeStation: e.target.value }))} placeholder="Npr. Policijska uprava Beograd" />
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button className="btn btn-primary" type="submit" disabled={rescheduling}>{rescheduling ? 'Menjanje...' : 'Sačuvaj novi termin'}</button>
+              <button className="btn btn-secondary" type="button" onClick={() => setRescheduleTarget(null)}>Otkaži izmenu</button>
+            </div>
           </form>
         </div>
       )}
@@ -267,7 +371,10 @@ export default function Appointments() {
                     </td>
                     <td>
                       {isCitizen && (
-                        <button className="btn btn-danger btn-sm" onClick={() => handleCancel(a.id)}>Otkaži</button>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                          <button className="btn btn-secondary btn-sm" onClick={() => handleStartReschedule(a)}>Promeni termin</button>
+                          <button className="btn btn-danger btn-sm" onClick={() => handleCancel(a.id)}>Otkaži</button>
+                        </div>
                       )}
                     </td>
                   </tr>

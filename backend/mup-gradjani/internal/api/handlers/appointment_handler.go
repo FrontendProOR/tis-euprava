@@ -18,6 +18,11 @@ type createAppointmentReq struct {
 	PoliceStation string `json:"policeStation"`
 }
 
+type rescheduleAppointmentReq struct {
+	DateTime      string `json:"dateTime"` // ISO
+	PoliceStation string `json:"policeStation"`
+}
+
 func Appointments(svc *service.AppointmentService, citizenSvc *service.CitizenService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		userID := r.Header.Get(AuthHeaderUserID)
@@ -80,7 +85,7 @@ func Appointments(svc *service.AppointmentService, citizenSvc *service.CitizenSe
 	}
 }
 
-func AppointmentByID(svc *service.AppointmentService) http.Handler {
+func AppointmentByID(svc *service.AppointmentService, citizenSvc *service.CitizenService) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// očekuje: /api/appointments/{id}
 		id := strings.TrimPrefix(r.URL.Path, "/api/appointments/")
@@ -90,6 +95,9 @@ func AppointmentByID(svc *service.AppointmentService) http.Handler {
 			writeError(w, http.StatusBadRequest, "missing id")
 			return
 		}
+
+		userID := r.Header.Get(AuthHeaderUserID)
+		role := r.Header.Get(AuthHeaderRole)
 
 		switch r.Method {
 		case http.MethodDelete:
@@ -103,6 +111,49 @@ func AppointmentByID(svc *service.AppointmentService) http.Handler {
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
+			return
+
+		case http.MethodPatch:
+			if !strings.HasSuffix(r.URL.Path, "/reschedule") {
+				writeError(w, http.StatusNotFound, "not found")
+				return
+			}
+			appointmentID := strings.TrimSuffix(id, "/reschedule")
+			appointmentID = strings.Trim(appointmentID, "/")
+
+			if role != "CITIZEN" {
+				writeError(w, http.StatusForbidden, "forbidden")
+				return
+			}
+
+			citizen, err := citizenSvc.GetByUserID(userID)
+			if err != nil {
+				writeError(w, http.StatusForbidden, "forbidden")
+				return
+			}
+
+			var req rescheduleAppointmentReq
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				writeError(w, http.StatusBadRequest, "invalid json")
+				return
+			}
+
+			dt, err := time.Parse(time.RFC3339, req.DateTime)
+			if err != nil {
+				dt, err = time.Parse("2006-01-02T15:04:05", req.DateTime)
+			}
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "invalid dateTime")
+				return
+			}
+
+			updated, err := svc.Reschedule(appointmentID, citizen.ID, strings.TrimSpace(req.PoliceStation), dt)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+
+			writeJSON(w, http.StatusOK, updated)
 			return
 
 		default:
