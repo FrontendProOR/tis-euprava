@@ -6,20 +6,23 @@ import (
 	"time"
 
 	"tis-euprava/zzs-statistika/internal/domain"
+	"tis-euprava/zzs-statistika/internal/integration"
 	"tis-euprava/zzs-statistika/internal/repository"
 
 	"github.com/google/uuid"
 )
 
 var (
-	ErrImportValidation    = errors.New("import validation error")
-	ErrBatchNotFound       = errors.New("import batch not found")
-	ErrNoViolationData     = errors.New("no violation data available")
+	ErrImportValidation = errors.New("import validation error")
+	ErrBatchNotFound    = errors.New("import batch not found")
+	ErrNoViolationData  = errors.New("no violation data available")
+	ErrMUPUnavailable   = errors.New("MUP integration client is not configured")
 )
 
 type ViolationService struct {
 	repo          repository.ViolationRepository
 	anonymization *AnonymizationService
+	mupClient     *integration.MUPClient
 }
 
 func NewViolationService(repo repository.ViolationRepository, anonymization *AnonymizationService) *ViolationService {
@@ -29,14 +32,28 @@ func NewViolationService(repo repository.ViolationRepository, anonymization *Ano
 	}
 }
 
-// ImportViolationsFromMUP stores a batch of traffic violation records received from MUP.
-func (s *ViolationService) ImportViolationsFromMUP(importedBy string, records []domain.ViolationRecord) (*domain.MUPImportBatch, error) {
+// SetMUPClient injects the client used to pull source data from the MUP service.
+func (s *ViolationService) SetMUPClient(client *integration.MUPClient) {
+	s.mupClient = client
+}
+
+// ImportViolationsFromMUP pulls aggregated traffic-violation data from the MUP service
+// over HTTP and stores it as an import batch (UC 6.1).
+func (s *ViolationService) ImportViolationsFromMUP(bearer, importedBy string, periodFrom, periodTo time.Time) (*domain.MUPImportBatch, error) {
 	importedBy = strings.TrimSpace(importedBy)
 	if importedBy == "" {
 		return nil, errors.New("importedBy is required")
 	}
+	if s.mupClient == nil {
+		return nil, ErrMUPUnavailable
+	}
+
+	records, err := s.mupClient.FetchViolations(bearer, periodFrom, periodTo)
+	if err != nil {
+		return nil, err
+	}
 	if len(records) == 0 {
-		return nil, ErrImportValidation
+		return nil, ErrNoViolationData
 	}
 
 	batch := &domain.MUPImportBatch{
@@ -70,11 +87,19 @@ func (s *ViolationService) ImportViolationsFromMUP(importedBy string, records []
 	return batch, nil
 }
 
-// ImportCrimeFromMUP stores a batch of crime records received from MUP.
-func (s *ViolationService) ImportCrimeFromMUP(importedBy string, records []domain.CrimeRecord) (*domain.MUPImportBatch, error) {
+// ImportCrimeFromMUP pulls aggregated crime data from the MUP service over HTTP (UC 8).
+func (s *ViolationService) ImportCrimeFromMUP(bearer, importedBy string, periodFrom, periodTo time.Time) (*domain.MUPImportBatch, error) {
 	importedBy = strings.TrimSpace(importedBy)
 	if importedBy == "" {
 		return nil, errors.New("importedBy is required")
+	}
+	if s.mupClient == nil {
+		return nil, ErrMUPUnavailable
+	}
+
+	records, err := s.mupClient.FetchCrime(bearer, periodFrom, periodTo)
+	if err != nil {
+		return nil, err
 	}
 	if len(records) == 0 {
 		return nil, ErrImportValidation
@@ -111,11 +136,19 @@ func (s *ViolationService) ImportCrimeFromMUP(importedBy string, records []domai
 	return batch, nil
 }
 
-// ImportResidenceFromMUP stores a batch of residence statistics received from MUP.
-func (s *ViolationService) ImportResidenceFromMUP(importedBy string, records []domain.ResidenceStatistic) (*domain.MUPImportBatch, error) {
+// ImportResidenceFromMUP pulls aggregated residence data from the MUP service over HTTP (UC 9).
+func (s *ViolationService) ImportResidenceFromMUP(bearer, importedBy string) (*domain.MUPImportBatch, error) {
 	importedBy = strings.TrimSpace(importedBy)
 	if importedBy == "" {
 		return nil, errors.New("importedBy is required")
+	}
+	if s.mupClient == nil {
+		return nil, ErrMUPUnavailable
+	}
+
+	records, err := s.mupClient.FetchResidence(bearer)
+	if err != nil {
+		return nil, err
 	}
 	if len(records) == 0 {
 		return nil, ErrImportValidation

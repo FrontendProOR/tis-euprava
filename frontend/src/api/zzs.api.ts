@@ -26,14 +26,18 @@ export interface ZZSRequestsByType {
   count: number
 }
 
+export type QuestionType = 'TEXT' | 'NUMBER' | 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'BOOLEAN'
+
 export interface SurveyQuestion {
   id?: string
   surveyId?: string
   text: string
-  type: 'TEXT' | 'NUMBER' | 'SINGLE_CHOICE' | 'MULTI_CHOICE' | 'BOOLEAN'
+  type: QuestionType
   required: boolean
   orderIndex: number
   options?: string[]
+  minValue?: number | null
+  maxValue?: number | null
 }
 
 export interface Survey {
@@ -121,6 +125,62 @@ export interface DashboardView {
   widgets: DashboardWidget[]
 }
 
+export interface SurveyResponse {
+  id: string
+  surveyId: string
+  anonymousToken: string
+  respondentEmail?: string
+  submittedAt: string
+  valid: boolean
+  anonymized: boolean
+}
+
+export interface MUPImportBatch {
+  id: string
+  dataType: string
+  importedBy: string
+  importedAt: string
+  source: string
+}
+
+export interface ViolationRecord {
+  id: string
+  violationType: string
+  region: string
+  municipality: string
+  count: number
+  referenceDate: string
+  importedAt: string
+}
+
+export interface CrimeRecord {
+  id: string
+  crimeType: string
+  region: string
+  municipality: string
+  count: number
+  referenceDate: string
+  importedAt: string
+}
+
+export interface ResidenceRecord {
+  id: string
+  region: string
+  municipality: string
+  population: number
+  referenceDate: string
+  importedAt: string
+}
+
+export interface TrafficSafetyStat {
+  id: string
+  periodFrom: string
+  periodTo: string
+  region: string
+  totalCount: number
+  generatedAt: string
+}
+
 export const ZZSApi = {
   getHealth: () => http.get('/health'),
   getIntegrationHealth: () => http.get<ZZSHealth>('/api/integration/health'),
@@ -151,20 +211,19 @@ export const ZZSApi = {
   submitSurveyResponse: (surveyId: string, payload: SurveyResponsePayload) =>
     http.post(`/api/surveys/${surveyId}/responses`, payload),
   listSurveyResponses: (surveyId: string) =>
-    http.get(`/api/surveys/${surveyId}/responses`),
+    http.get<SurveyResponse[]>(`/api/surveys/${surveyId}/responses`),
+  participatedSurveys: () => http.get<string[]>('/api/surveys/participated'),
 
-  importViolations: (records: Array<{ violationType: string; region: string; municipality: string; count: number; referenceDate: string }>) =>
-    http.post('/api/violations', { records }),
-  listViolations: () => http.get('/api/violations'),
-  importCrime: (records: Array<{ crimeType: string; region: string; municipality: string; count: number; referenceDate: string }>) =>
-    http.post('/api/crime', { records }),
-  listCrime: () => http.get('/api/crime'),
-  importResidence: (records: Array<{ region: string; municipality: string; population: number; referenceDate: string }>) =>
-    http.post('/api/residence', { records }),
-  listResidence: () => http.get('/api/residence'),
+  // Pull aggregated data from MUP over the API (server-to-server call happens on the backend).
+  importViolations: (from?: string, to?: string) => http.post<MUPImportBatch>('/api/violations', { from, to }),
+  listViolations: () => http.get<ViolationRecord[]>('/api/violations'),
+  importCrime: (from?: string, to?: string) => http.post<MUPImportBatch>('/api/crime', { from, to }),
+  listCrime: () => http.get<CrimeRecord[]>('/api/crime'),
+  importResidence: () => http.post<MUPImportBatch>('/api/residence', {}),
+  listResidence: () => http.get<ResidenceRecord[]>('/api/residence'),
   generateTrafficSafety: (periodFrom: string, periodTo: string) =>
-    http.post('/api/traffic-safety', { periodFrom, periodTo }),
-  listTrafficSafety: () => http.get('/api/traffic-safety'),
+    http.post<TrafficSafetyStat[]>('/api/traffic-safety', { periodFrom, periodTo }),
+  listTrafficSafety: () => http.get<TrafficSafetyStat[]>('/api/traffic-safety'),
 
   listAnalyticsRuns: () => http.get<AnalyticsRun[]>('/api/analytics'),
   getAnalyticsRun: (runId: string) => http.get<{ run: AnalyticsRun; results: AggregationResult[] }>(`/api/analytics/${runId}`),

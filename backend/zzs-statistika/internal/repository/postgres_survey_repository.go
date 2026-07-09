@@ -4,6 +4,8 @@ import (
 	"database/sql"
 
 	"tis-euprava/zzs-statistika/internal/domain"
+
+	"github.com/google/uuid"
 )
 
 type PostgresSurveyRepository struct {
@@ -115,8 +117,8 @@ func (r *PostgresSurveyRepository) CloseSurvey(id string) error {
 
 func (r *PostgresSurveyRepository) CreateQuestion(question *domain.SurveyQuestion) error {
 	_, err := r.db.Exec(`
-		INSERT INTO survey_questions (id, survey_id, text, type, required, order_index, options_json)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)
+		INSERT INTO survey_questions (id, survey_id, text, type, required, order_index, options_json, min_value, max_value)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
 	`,
 		question.ID,
 		question.SurveyID,
@@ -125,13 +127,15 @@ func (r *PostgresSurveyRepository) CreateQuestion(question *domain.SurveyQuestio
 		question.Required,
 		question.OrderIndex,
 		toJSONString(question.Options),
+		question.MinValue,
+		question.MaxValue,
 	)
 	return err
 }
 
 func (r *PostgresSurveyRepository) ListQuestionsBySurveyID(surveyID string) ([]domain.SurveyQuestion, error) {
 	rows, err := r.db.Query(`
-		SELECT id, survey_id, text, type, required, order_index, options_json
+		SELECT id, survey_id, text, type, required, order_index, options_json, min_value, max_value
 		FROM survey_questions
 		WHERE survey_id = $1
 		ORDER BY order_index ASC
@@ -145,6 +149,7 @@ func (r *PostgresSurveyRepository) ListQuestionsBySurveyID(surveyID string) ([]d
 	for rows.Next() {
 		var q domain.SurveyQuestion
 		var optionsJSON sql.NullString
+		var minValue, maxValue sql.NullFloat64
 
 		if err := rows.Scan(
 			&q.ID,
@@ -154,12 +159,22 @@ func (r *PostgresSurveyRepository) ListQuestionsBySurveyID(surveyID string) ([]d
 			&q.Required,
 			&q.OrderIndex,
 			&optionsJSON,
+			&minValue,
+			&maxValue,
 		); err != nil {
 			return nil, err
 		}
 
 		if optionsJSON.Valid && optionsJSON.String != "" {
 			q.Options = parseJSONStringArray(optionsJSON.String)
+		}
+		if minValue.Valid {
+			v := minValue.Float64
+			q.MinValue = &v
+		}
+		if maxValue.Valid {
+			v := maxValue.Float64
+			q.MaxValue = &v
 		}
 
 		list = append(list, q)
@@ -519,6 +534,43 @@ func (r *PostgresSurveyRepository) ListResponsesBySurveyID(surveyID string) ([]d
 	}
 
 	return list, rows.Err()
+}
+
+func (r *PostgresSurveyRepository) HasParticipated(surveyID, userID string) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(`
+		SELECT EXISTS (SELECT 1 FROM survey_participants WHERE survey_id = $1 AND user_id = $2)
+	`, surveyID, userID).Scan(&exists)
+	return exists, err
+}
+
+func (r *PostgresSurveyRepository) AddParticipant(surveyID, userID string) error {
+	_, err := r.db.Exec(`
+		INSERT INTO survey_participants (id, survey_id, user_id)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (survey_id, user_id) DO NOTHING
+	`, uuid.NewString(), surveyID, userID)
+	return err
+}
+
+func (r *PostgresSurveyRepository) ListParticipatedSurveyIDs(userID string) ([]string, error) {
+	rows, err := r.db.Query(`
+		SELECT survey_id FROM survey_participants WHERE user_id = $1
+	`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 func (r *PostgresSurveyRepository) ListAnswersByResponseID(responseID string) ([]domain.SurveyAnswer, error) {

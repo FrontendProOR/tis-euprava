@@ -9,6 +9,7 @@ import (
 
 	"tis-euprava/zzs-statistika/internal/api"
 	"tis-euprava/zzs-statistika/internal/config"
+	"tis-euprava/zzs-statistika/internal/integration"
 	"tis-euprava/zzs-statistika/internal/repository"
 	"tis-euprava/zzs-statistika/internal/service"
 )
@@ -32,11 +33,16 @@ func main() {
 	violationRepo := repository.NewPostgresViolationRepository(db)
 	analyticsRepo := repository.NewPostgresAnalyticsRepository(db)
 
+	// Integration client (ZZS -> MUP)
+	mupClient := integration.NewMUPClient(cfg.MUPBaseURL)
+
 	// Services
 	anonymizationService := service.NewAnonymizationService()
 	surveyService := service.NewSurveyService(surveyRepo, anonymizationService)
 	violationService := service.NewViolationService(violationRepo, anonymizationService)
+	violationService.SetMUPClient(mupClient)
 	analyticsService := service.NewAnalyticsService(analyticsRepo, surveyRepo, violationRepo)
+	analyticsService.SetMUPClient(mupClient)
 
 	// Router
 	mux := http.NewServeMux()

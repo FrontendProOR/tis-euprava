@@ -16,6 +16,10 @@ interface AuthContextType {
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
+// The active service is strictly derived from the user's role — there is no manual
+// switching. ZZS analysts use only the ZZS service; everyone else uses MUP.
+const roleToService = (u: User | null): Service => (u?.role === 'ZZS_ANALYST' ? 'ZZS' : 'MUP')
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(() => {
     const storedUser = localStorage.getItem(STORAGE_KEYS.USER)
@@ -30,13 +34,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)
   })
   const [hydrated, setHydrated] = useState(false)
-  const [service, setService] = useState<Service>(() => {
-    return (localStorage.getItem(STORAGE_KEYS.CURRENT_SERVICE) as Service) || 'MUP'
-  })
 
   useEffect(() => {
     setHydrated(true)
   }, [])
+
+  const service = roleToService(user)
 
   const login = (u: User, at: string, rt: string) => {
     setUser(u)
@@ -44,6 +47,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, at)
     localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, rt)
     localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(u))
+    localStorage.setItem(STORAGE_KEYS.CURRENT_SERVICE, roleToService(u))
   }
 
   const logout = () => {
@@ -52,12 +56,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN)
     localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN)
     localStorage.removeItem(STORAGE_KEYS.USER)
+    localStorage.removeItem(STORAGE_KEYS.CURRENT_SERVICE)
   }
 
-  const switchService = (to: Service) => {
-    setService(to)
-    localStorage.setItem(STORAGE_KEYS.CURRENT_SERVICE, to)
-  }
+  // Deprecated: kept for interface compatibility. Service is derived from role.
+  const switchService = (_to: Service) => {}
 
   return (
     <AuthContext.Provider value={{ user, accessToken, service, hydrated, login, logout, switchService }}>

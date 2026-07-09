@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"tis-euprava/zzs-statistika/internal/domain"
+	"tis-euprava/zzs-statistika/internal/integration"
 	"tis-euprava/zzs-statistika/internal/repository"
 
 	"github.com/google/uuid"
@@ -23,6 +24,7 @@ type AnalyticsService struct {
 	analyticsRepo repository.AnalyticsRepository
 	surveyRepo    repository.SurveyRepository
 	violationRepo repository.ViolationRepository
+	mupClient     *integration.MUPClient
 }
 
 func NewAnalyticsService(
@@ -35,6 +37,11 @@ func NewAnalyticsService(
 		surveyRepo:    surveyRepo,
 		violationRepo: violationRepo,
 	}
+}
+
+// SetMUPClient injects the client used to push final reports to the MUP service.
+func (s *AnalyticsService) SetMUPClient(client *integration.MUPClient) {
+	s.mupClient = client
 }
 
 func (s *AnalyticsService) GetOverview() (*domain.AnalyticsOverview, error) {
@@ -89,7 +96,7 @@ func (s *AnalyticsService) RunSurveyAnalytics(surveyID, executedBy string) (*dom
 	results = append(results, domain.AggregationResult{
 		ID:             uuid.NewString(),
 		AnalyticsRunID: run.ID,
-		MetricName:     "surveyTitle",
+		MetricName:     "Naslov ankete",
 		MetricValue:    survey.Title,
 		CreatedAt:      time.Now().UTC(),
 	})
@@ -97,7 +104,7 @@ func (s *AnalyticsService) RunSurveyAnalytics(surveyID, executedBy string) (*dom
 	results = append(results, domain.AggregationResult{
 		ID:             uuid.NewString(),
 		AnalyticsRunID: run.ID,
-		MetricName:     "responseCount",
+		MetricName:     "Broj odgovora",
 		MetricValue:    fmt.Sprintf("%d", len(responses)),
 		CreatedAt:      time.Now().UTC(),
 	})
@@ -105,7 +112,7 @@ func (s *AnalyticsService) RunSurveyAnalytics(surveyID, executedBy string) (*dom
 	results = append(results, domain.AggregationResult{
 		ID:             uuid.NewString(),
 		AnalyticsRunID: run.ID,
-		MetricName:     "questionCount",
+		MetricName:     "Broj pitanja",
 		MetricValue:    fmt.Sprintf("%d", len(questions)),
 		CreatedAt:      time.Now().UTC(),
 	})
@@ -134,7 +141,7 @@ func (s *AnalyticsService) RunSurveyAnalytics(surveyID, executedBy string) (*dom
 		results = append(results, domain.AggregationResult{
 			ID:             uuid.NewString(),
 			AnalyticsRunID: run.ID,
-			MetricName:     "question:" + question.ID,
+			MetricName:     question.Text,
 			MetricValue:    string(metricPayload),
 			CreatedAt:      time.Now().UTC(),
 		})
@@ -409,12 +416,24 @@ func (s *AnalyticsService) GetReportByID(reportID string) (*domain.Report, error
 	return report, nil
 }
 
-// SendReportToMUP stores dispatch info as proof that the final report was sent.
-// For the faculty project this is a valid API-level integration proof even without real external mail delivery.
-func (s *AnalyticsService) SendReportToMUP(reportID string) (*domain.ReportDispatch, error) {
+// SendReportToMUP pushes the final report to the MUP service over HTTP (UC 7) and records
+// the dispatch outcome. The dispatch row is persisted whether the call succeeds or fails.
+func (s *AnalyticsService) SendReportToMUP(reportID, bearer string) (*domain.ReportDispatch, error) {
 	report, err := s.analyticsRepo.FindReportByID(reportID)
 	if err != nil {
 		return nil, ErrReportNotFound
+	}
+
+	status := domain.ReportDispatchSent
+	var sendErr error
+	if s.mupClient != nil {
+		sendErr = s.mupClient.SendReport(bearer, report)
+		if sendErr != nil {
+			status = domain.ReportDispatchFailed
+		}
+	} else {
+		status = domain.ReportDispatchFailed
+		sendErr = errors.New("MUP integration client is not configured")
 	}
 
 	now := time.Now().UTC()
@@ -422,12 +441,16 @@ func (s *AnalyticsService) SendReportToMUP(reportID string) (*domain.ReportDispa
 		ID:           uuid.NewString(),
 		ReportID:     report.ID,
 		Target:       "MUP",
-		Status:       domain.ReportDispatchSent,
+		Status:       status,
 		DispatchedAt: &now,
 	}
 
 	if err := s.analyticsRepo.CreateReportDispatch(dispatch); err != nil {
 		return nil, err
+	}
+
+	if sendErr != nil {
+		return dispatch, sendErr
 	}
 
 	return dispatch, nil

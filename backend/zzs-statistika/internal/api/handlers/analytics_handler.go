@@ -330,9 +330,9 @@ func ReportByID(svc *service.AnalyticsService) http.HandlerFunc {
 				return
 			}
 
-			dispatch, err := svc.SendReportToMUP(reportID)
+			dispatch, err := svc.SendReportToMUP(reportID, r.Header.Get("Authorization"))
 			if err != nil {
-				writeError(w, http.StatusBadRequest, err.Error())
+				writeError(w, http.StatusBadGateway, err.Error())
 				return
 			}
 

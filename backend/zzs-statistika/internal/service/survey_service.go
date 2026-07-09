@@ -2,6 +2,8 @@ package service
 
 import (
 	"errors"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +20,7 @@ var (
 	ErrSurveyValidation        = errors.New("survey validation error")
 	ErrSurveyResponseInvalid   = errors.New("survey response invalid")
 	ErrSampleNotFound          = errors.New("survey sample not found")
+	ErrAlreadyParticipated     = errors.New("survey already filled by this user")
 )
 
 type SurveyService struct {
@@ -45,6 +48,9 @@ func (s *SurveyService) CreateSurvey(title, description, createdBy string, quest
 	}
 	if len(questions) == 0 {
 		return nil, errors.New("survey must contain at least one question")
+	}
+	if len(questions) > 10 {
+		return nil, errors.New("survey can contain at most 10 questions")
 	}
 
 	now := time.Now().UTC()
@@ -194,7 +200,7 @@ func (s *SurveyService) ConfigureSample(
 		return nil, err
 	}
 
-	checks := s.buildRepresentativenessChecks(existing.ID, segments, strata)
+	checks := s.buildRepresentativenessChecks(existing.ID, existing.SampleSize, segments, strata)
 	if err := s.repo.SaveRepresentativenessChecks(existing.ID, checks); err != nil {
 		return nil, err
 	}
@@ -273,6 +279,7 @@ func (s *SurveyService) SendSurveyByEmail(surveyID, subject, body string, recipi
 
 func (s *SurveyService) SubmitResponse(
 	surveyID string,
+	userID string,
 	respondentEmail string,
 	metadata domain.RespondentMetadata,
 	answers []domain.SurveyAnswer,
@@ -283,6 +290,17 @@ func (s *SurveyService) SubmitResponse(
 	}
 	if survey.Status != domain.SurveyActive {
 		return nil, ErrSurveyNotActive
+	}
+
+	// One response per citizen per survey (identity tracked separately from answers).
+	if strings.TrimSpace(userID) != "" {
+		participated, err := s.repo.HasParticipated(surveyID, userID)
+		if err != nil {
+			return nil, err
+		}
+		if participated {
+			return nil, ErrAlreadyParticipated
+		}
 	}
 
 	questions, err := s.repo.ListQuestionsBySurveyID(surveyID)
@@ -320,7 +338,18 @@ func (s *SurveyService) SubmitResponse(
 		return nil, err
 	}
 
+	if strings.TrimSpace(userID) != "" {
+		if err := s.repo.AddParticipant(surveyID, userID); err != nil {
+			return nil, err
+		}
+	}
+
 	return response, nil
+}
+
+// ListParticipatedSurveyIDs returns the IDs of surveys the given user has already filled.
+func (s *SurveyService) ListParticipatedSurveyIDs(userID string) ([]string, error) {
+	return s.repo.ListParticipatedSurveyIDs(userID)
 }
 
 func (s *SurveyService) ListResponsesBySurveyID(surveyID string) ([]domain.SurveyResponse, error) {
@@ -367,6 +396,16 @@ func (s *SurveyService) ValidateResponse(
 			if !isNumeric(value) {
 				result.Valid = false
 				result.Messages = append(result.Messages, "question must be numeric: "+question.Text)
+			} else {
+				num, _ := strconv.ParseFloat(strings.TrimSpace(value), 64)
+				if question.MinValue != nil && num < *question.MinValue {
+					result.Valid = false
+					result.Messages = append(result.Messages, "answer below minimum: "+question.Text)
+				}
+				if question.MaxValue != nil && num > *question.MaxValue {
+					result.Valid = false
+					result.Messages = append(result.Messages, "answer above maximum: "+question.Text)
+				}
 			}
 		case domain.QuestionBoolean:
 			if value != "true" && value != "false" {
@@ -402,49 +441,84 @@ func (s *SurveyService) validateQuestion(q *domain.SurveyQuestion) error {
 	}
 
 	switch q.Type {
-	case domain.QuestionText,
-		domain.QuestionNumber,
-		domain.QuestionSingleChoice,
-		domain.QuestionMultiChoice,
-		domain.QuestionBoolean:
-		return nil
+	case domain.QuestionText, domain.QuestionBoolean:
+		// No options or numeric range are relevant for these types.
+		q.Options = nil
+		q.MinValue = nil
+		q.MaxValue = nil
+
+	case domain.QuestionNumber:
+		q.Options = nil
+		if q.MinValue != nil && q.MaxValue != nil && *q.MinValue > *q.MaxValue {
+			return errors.New("minValue must be <= maxValue")
+		}
+
+	case domain.QuestionSingleChoice, domain.QuestionMultiChoice:
+		q.MinValue = nil
+		q.MaxValue = nil
+		cleaned := make([]string, 0, len(q.Options))
+		for _, opt := range q.Options {
+			opt = strings.TrimSpace(opt)
+			if opt != "" {
+				cleaned = append(cleaned, opt)
+			}
+		}
+		q.Options = cleaned
+		if len(cleaned) < 2 {
+			return errors.New("choice question requires at least 2 options")
+		}
+
 	default:
 		return errors.New("invalid question type")
 	}
+
+	return nil
 }
 
 func (s *SurveyService) buildRepresentativenessChecks(
 	sampleID string,
+	sampleSize int,
 	segments []domain.SampleSegment,
 	strata []domain.SampleStratum,
 ) []domain.RepresentativenessCheck {
-	checks := make([]domain.RepresentativenessCheck, 0)
-
 	now := time.Now().UTC()
+	checks := make([]domain.RepresentativenessCheck, 0, 3)
 
-	// Simple faculty-project-friendly representativeness heuristic.
+	// 1. Segment coverage — at least one target segment must be defined.
 	checks = append(checks, domain.RepresentativenessCheck{
 		ID:            uuid.NewString(),
 		SampleID:      sampleID,
-		MetricName:    "segmentCoverage",
+		MetricName:    "Pokrivenost segmenata (broj segmenata)",
 		ExpectedValue: 1,
 		ActualValue:   float64(len(segments)),
-		Passed:        len(segments) > 0,
+		Passed:        len(segments) >= 1,
 		CheckedAt:     now,
 	})
 
+	// 2. Strata weights must sum to ~1.0 for a valid stratified allocation.
 	totalWeight := 0.0
 	for _, stratum := range strata {
 		totalWeight += stratum.Weight
 	}
-
 	checks = append(checks, domain.RepresentativenessCheck{
 		ID:            uuid.NewString(),
 		SampleID:      sampleID,
-		MetricName:    "strataWeightSum",
+		MetricName:    "Zbir tezina slojeva (treba ~1.0)",
 		ExpectedValue: 1.0,
-		ActualValue:   totalWeight,
+		ActualValue:   math.Round(totalWeight*100) / 100,
 		Passed:        totalWeight >= 0.99 && totalWeight <= 1.01,
+		CheckedAt:     now,
+	})
+
+	// 3. Minimum sample size for 95% confidence / 5% margin of error (Cochran n0 ≈ 385).
+	const recommendedMin = 385
+	checks = append(checks, domain.RepresentativenessCheck{
+		ID:            uuid.NewString(),
+		SampleID:      sampleID,
+		MetricName:    "Minimalna velicina uzorka (95% / 5%)",
+		ExpectedValue: recommendedMin,
+		ActualValue:   float64(sampleSize),
+		Passed:        sampleSize >= recommendedMin,
 		CheckedAt:     now,
 	})
 

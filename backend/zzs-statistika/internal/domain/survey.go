@@ -38,6 +38,9 @@ type SurveyQuestion struct {
 	Required   bool         `json:"required" db:"required"`
 	OrderIndex int          `json:"orderIndex" db:"order_index"`
 	Options    []string     `json:"options,omitempty" db:"-"`
+	// MinValue/MaxValue apply only to NUMBER questions; nil means "no bound".
+	MinValue *float64 `json:"minValue,omitempty" db:"min_value"`
+	MaxValue *float64 `json:"maxValue,omitempty" db:"max_value"`
 }
 
 type SurveySample struct {

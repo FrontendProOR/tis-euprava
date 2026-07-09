@@ -2,6 +2,8 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
 	"strings"
 
@@ -15,6 +17,8 @@ type createSurveyQuestionDTO struct {
 	Required   bool     `json:"required"`
 	OrderIndex int      `json:"orderIndex"`
 	Options    []string `json:"options"`
+	MinValue   *float64 `json:"minValue"`
+	MaxValue   *float64 `json:"maxValue"`
 }
 
 type createSurveyDTO struct {
@@ -74,6 +78,8 @@ func Surveys(svc *service.SurveyService) http.HandlerFunc {
 					Required:   q.Required,
 					OrderIndex: q.OrderIndex,
 					Options:    q.Options,
+					MinValue:   q.MinValue,
+					MaxValue:   q.MaxValue,
 				})
 			}
 
@@ -86,7 +92,8 @@ func Surveys(svc *service.SurveyService) http.HandlerFunc {
 			writeJSON(w, http.StatusCreated, survey)
 
 		case http.MethodGet:
-			if role != "ZZS_ANALYST" {
+			// Analysts manage surveys; citizens list them to pick an active one to fill (UC 10).
+			if role != "ZZS_ANALYST" && role != "CITIZEN" {
 				writeError(w, http.StatusForbidden, "forbidden")
 				return
 			}
@@ -105,7 +112,7 @@ func Surveys(svc *service.SurveyService) http.HandlerFunc {
 	}
 }
 
-func SurveyByID(svc *service.SurveyService) http.HandlerFunc {
+func SurveyByID(svc *service.SurveyService, analyticsSvc *service.AnalyticsService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		path := strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/surveys/"), "/")
 		if path == "" {
@@ -117,6 +124,7 @@ func SurveyByID(svc *service.SurveyService) http.HandlerFunc {
 		surveyID := parts[0]
 
 		role := r.Header.Get(AuthHeaderRole)
+		userID := r.Header.Get(AuthHeaderUserID)
 
 		// /api/surveys/{id}
 		if len(parts) == 1 {
@@ -124,7 +132,8 @@ func SurveyByID(svc *service.SurveyService) http.HandlerFunc {
 				writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 				return
 			}
-			if role != "ZZS_ANALYST" {
+			// Citizens need the questions to fill an active survey (UC 10).
+			if role != "ZZS_ANALYST" && role != "CITIZEN" {
 				writeError(w, http.StatusForbidden, "forbidden")
 				return
 			}
@@ -156,6 +165,11 @@ func SurveyByID(svc *service.SurveyService) http.HandlerFunc {
 			if err := svc.CloseSurvey(surveyID); err != nil {
 				writeError(w, http.StatusBadRequest, err.Error())
 				return
+			}
+
+			// UC 4.1: aggregate collected responses automatically on close (best-effort).
+			if _, _, aggErr := analyticsSvc.RunSurveyAnalytics(surveyID, userID); aggErr != nil && !errors.Is(aggErr, service.ErrNoSurveyResponses) {
+				log.Printf("[ZZS] auto-agregacija pri zatvaranju ankete %s nije uspela: %v", surveyID, aggErr)
 			}
 
 			writeJSON(w, http.StatusOK, map[string]any{
@@ -265,8 +279,12 @@ func SurveyByID(svc *service.SurveyService) http.HandlerFunc {
 					})
 				}
 
-				response, err := svc.SubmitResponse(surveyID, dto.RespondentEmail, dto.Metadata, answers)
+				response, err := svc.SubmitResponse(surveyID, userID, dto.RespondentEmail, dto.Metadata, answers)
 				if err != nil {
+					if errors.Is(err, service.ErrAlreadyParticipated) {
+						writeError(w, http.StatusConflict, "Već ste popunili ovu anketu.")
+						return
+					}
 					writeError(w, http.StatusBadRequest, err.Error())
 					return
 				}
@@ -294,5 +312,27 @@ func SurveyByID(svc *service.SurveyService) http.HandlerFunc {
 		}
 
 		writeError(w, http.StatusNotFound, "not found")
+	}
+}
+
+// ParticipatedSurveys returns the IDs of surveys the current user has already filled,
+// so the UI can prevent a second submission.
+func ParticipatedSurveys(svc *service.SurveyService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		userID := r.Header.Get(AuthHeaderUserID)
+		if userID == "" {
+			writeError(w, http.StatusUnauthorized, "missing user")
+			return
+		}
+		ids, err := svc.ListParticipatedSurveyIDs(userID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, ids)
 	}
 }

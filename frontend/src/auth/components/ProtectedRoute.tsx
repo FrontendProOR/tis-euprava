@@ -12,12 +12,23 @@ const ProtectedRoute = () => {
     return <Navigate to="/login" replace />
   }
 
-  if (auth.user.role === 'ZZS_ANALYST' && !location.pathname.startsWith('/zzs')) {
+  const role = auth.user.role
+  const path = location.pathname
+  const isZzsPath = path.startsWith('/zzs')
+
+  // ZZS analyst: only the ZZS service.
+  if (role === 'ZZS_ANALYST' && !isZzsPath) {
     return <Navigate to="/zzs" replace />
   }
 
-  if (auth.user.role === 'CITIZEN' && location.pathname === '/zzs/operations') {
-    return <Navigate to="/zzs/survey-respond" replace />
+  // MUP officer: only the MUP service, never ZZS.
+  if (role === 'MUP_OFFICER' && isZzsPath) {
+    return <Navigate to="/" replace />
+  }
+
+  // Citizen: MUP pages plus only the survey-respond channel inside ZZS.
+  if (role === 'CITIZEN' && isZzsPath && path !== '/zzs/survey-respond') {
+    return <Navigate to="/" replace />
   }
 
   return <Outlet />

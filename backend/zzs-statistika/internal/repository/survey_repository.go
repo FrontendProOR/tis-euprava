@@ -32,4 +32,8 @@ type SurveyRepository interface {
 	CreateAnswers(answers []domain.SurveyAnswer) error
 	ListResponsesBySurveyID(surveyID string) ([]domain.SurveyResponse, error)
 	ListAnswersByResponseID(responseID string) ([]domain.SurveyAnswer, error)
+
+	HasParticipated(surveyID, userID string) (bool, error)
+	AddParticipant(surveyID, userID string) error
+	ListParticipatedSurveyIDs(userID string) ([]string, error)
 }

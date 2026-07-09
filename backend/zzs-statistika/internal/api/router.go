@@ -32,7 +32,8 @@ func RegisterRoutes(
 
 	// Survey endpoints
 	mux.Handle("/api/surveys", auth(handlers.Surveys(surveySvc)))
-	mux.Handle("/api/surveys/", auth(handlers.SurveyByID(surveySvc)))
+	mux.Handle("/api/surveys/participated", auth(handlers.ParticipatedSurveys(surveySvc)))
+	mux.Handle("/api/surveys/", auth(handlers.SurveyByID(surveySvc, analyticsSvc)))
 
 	// Import / statistics endpoints
 	mux.Handle("/api/violations", auth(handlers.Violations(violationSvc)))

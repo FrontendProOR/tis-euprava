@@ -76,33 +76,33 @@ export default function AnalyticsPage() {
         <div className="stat-card"><div className="stat-icon">✅</div><div className="value">{percent(overview.approvedRequests, overview.requests)}%</div><div className="label">Stopa odobrenja</div></div>
       </div>
 
-      <div className="table-container">
+      {/* <div className="table-container">
         <div className="table-header"><h2>Komunikacija sa servisima</h2></div>
         <div style={{ padding: '18px 20px' }}>
           <div className="comm-flow" style={{ marginBottom: '14px' }}>
             <div className="comm-node active">
               <div className="cn-icon">🏛</div>
               <div className="cn-name">MUP Servis</div>
-              <div className="cn-sub">operativni podaci</div>
+              <div className="cn-sub">izvor podataka</div>
             </div>
             <div className="comm-arrow">→</div>
             <div className="comm-node active">
-              <div className="cn-icon">📡</div>
-              <div className="cn-name">Data Sync</div>
-              <div className="cn-sub">agregacija</div>
+              <div className="cn-icon">🔗</div>
+              <div className="cn-name">API integracija</div>
+              <div className="cn-sub">preuzimanje / izveštaji</div>
             </div>
             <div className="comm-arrow">→</div>
             <div className="comm-node active">
               <div className="cn-icon">📊</div>
               <div className="cn-name">ZZS Analitika</div>
-              <div className="cn-sub">izveštaji i KPI</div>
+              <div className="cn-sub">obrada i KPI</div>
             </div>
           </div>
           <div className="empty-state-subtext" style={{ textAlign: 'left', padding: 0 }}>
-            ZZS preuzima agregirane podatke iz MUP baze: građani, zahtevi, termini, plaćanja i sertifikati.
+            ZZS preko API-ja preuzima agregirane podatke iz MUP servisa (prekršaji, kriminalitet, prebivalište) i vraća finalne izveštaje MUP-u.
           </div>
         </div>
-      </div>
+      </div> */}
 
       <div className="table-container">
         <div className="table-header"><h2>Zahtevi po tipu dokumenta</h2></div>

@@ -1,7 +1,6 @@
 ﻿import { useContext } from 'react'
 import { Outlet, NavLink, useLocation } from 'react-router-dom'
 import { AuthContext } from '../auth/context/AuthContext'
-import ServiceSwitcher from './ServiceSwitcher'
 import '../styles/layout.css'
 
 type NavItem = {
@@ -20,6 +19,7 @@ const NAV_MUP: NavItem[] = [
   { to: '/appointments', label: 'Termini',       icon: '📅', officerOnly: false },
   { to: '/payments',     label: 'Plaćanja',      icon: '💳', officerOnly: false },
   { to: '/certificates', label: 'Sertifikati',   icon: '📜', officerOnly: false, citizenOnly: true },
+  { to: '/zzs/survey-respond', label: 'Ankete',   icon: '📝', officerOnly: false, citizenOnly: true },
 ]
 
 const NAV_ZZS: NavItem[] = [
@@ -43,7 +43,6 @@ const PAGE_TITLES: Record<string, string> = {
   '/zzs/surveys':    'Ankete',
   '/zzs/imports':    'MUP Uvoz Podataka',
   '/zzs/reports':    'Izveštaji i Dashboard',
-  '/zzs/operations': 'ZZS Operacije',
   '/zzs/analytics':  'Statistička Analitika',
   '/zzs/survey-respond': 'Popunjavanje Ankete',
 }
@@ -108,7 +107,12 @@ const Layout = () => {
         </nav>
 
         <div className="sidebar-footer">
-          <ServiceSwitcher />
+          <div className="service-switcher">
+            <div className="service-switcher-label">Aktivni servis</div>
+            <div style={{ color: '#fff', fontWeight: 700, marginTop: 4 }}>
+              {auth?.service === 'MUP' ? '🏛 MUP — Građani' : '📊 ZZS — Statistika'}
+            </div>
+          </div>
         </div>
       </aside>
 

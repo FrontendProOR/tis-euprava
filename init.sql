@@ -114,6 +114,48 @@ CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
 CREATE INDEX IF NOT EXISTS idx_certificates_request_id ON certificates(request_id);
 
 -- ============================================
+-- MUP SOURCE DATA (police-owned) exposed to ZZS via API
+-- ============================================
+
+-- Raw traffic violations owned by MUP (source of truth for UC 6.1)
+CREATE TABLE IF NOT EXISTS mup_traffic_violations (
+    id VARCHAR(36) PRIMARY KEY,
+    violation_type VARCHAR(255) NOT NULL,
+    region VARCHAR(255) NOT NULL,
+    municipality VARCHAR(255),
+    count INTEGER NOT NULL DEFAULT 0,
+    reference_date DATE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Raw crime records owned by MUP (source of truth for UC 8)
+CREATE TABLE IF NOT EXISTS mup_crime_records (
+    id VARCHAR(36) PRIMARY KEY,
+    crime_type VARCHAR(255) NOT NULL,
+    region VARCHAR(255) NOT NULL,
+    municipality VARCHAR(255),
+    count INTEGER NOT NULL DEFAULT 0,
+    reference_date DATE NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Final reports received from ZZS (UC 7)
+CREATE TABLE IF NOT EXISTS zzs_reports (
+    id VARCHAR(36) PRIMARY KEY,
+    report_id VARCHAR(36) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    type VARCHAR(100) NOT NULL,
+    content TEXT NOT NULL,
+    received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_mup_traffic_violations_ref_date ON mup_traffic_violations(reference_date);
+CREATE INDEX IF NOT EXISTS idx_mup_traffic_violations_region ON mup_traffic_violations(region);
+CREATE INDEX IF NOT EXISTS idx_mup_crime_records_ref_date ON mup_crime_records(reference_date);
+CREATE INDEX IF NOT EXISTS idx_mup_crime_records_region ON mup_crime_records(region);
+CREATE INDEX IF NOT EXISTS idx_zzs_reports_report_id ON zzs_reports(report_id);
+
+-- ============================================
 -- ZZS STATISTIKA SCHEMA
 -- ============================================
 -- ZZS STATISTIKA SCHEMA
@@ -136,7 +178,9 @@ CREATE TABLE IF NOT EXISTS survey_questions (
     type VARCHAR(50) NOT NULL,
     required BOOLEAN NOT NULL DEFAULT false,
     order_index INT NOT NULL,
-    options_json TEXT
+    options_json TEXT,
+    min_value DOUBLE PRECISION NULL,
+    max_value DOUBLE PRECISION NULL
 );
 
 CREATE TABLE IF NOT EXISTS survey_samples (
@@ -199,6 +243,17 @@ CREATE TABLE IF NOT EXISTS survey_answers (
     question_id VARCHAR(36) NOT NULL REFERENCES survey_questions(id) ON DELETE CASCADE,
     value TEXT
 );
+
+-- Tracks which citizen filled which survey to enforce one response per citizen.
+-- Kept separate from survey_responses so identity is not linked to the anonymized answers.
+CREATE TABLE IF NOT EXISTS survey_participants (
+    id VARCHAR(36) PRIMARY KEY,
+    survey_id VARCHAR(36) NOT NULL REFERENCES surveys(id) ON DELETE CASCADE,
+    user_id VARCHAR(36) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(survey_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_survey_participants_user ON survey_participants(user_id);
 
 CREATE TABLE IF NOT EXISTS mup_import_batches (
     id VARCHAR(36) PRIMARY KEY,
@@ -535,5 +590,58 @@ CREATE INDEX IF NOT EXISTS idx_reports_generated_at ON reports(generated_at);
 
 CREATE INDEX IF NOT EXISTS idx_report_dispatches_report_id ON report_dispatches(report_id);
 CREATE INDEX IF NOT EXISTS idx_report_dispatches_status ON report_dispatches(status);
+
+-- ============================================
+-- SEED USERS
+-- ============================================
+-- Passwords are stored as bcrypt hashes via pgcrypto.
+-- Demo password for all seeded accounts: Test123!
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+INSERT INTO users (id, email, username, password_hash, first_name, last_name, role, active, email_verified)
+VALUES
+    ('11111111-1111-1111-1111-111111111111', 'ana.markovic@euprava.rs', 'ana.markovic', crypt('Test123!', gen_salt('bf')), 'Ana', 'Markovic', 'CITIZEN', true, true),
+    ('22222222-2222-2222-2222-222222222222', 'marko.jovanovic@euprava.rs', 'marko.jovanovic', crypt('Test123!', gen_salt('bf')), 'Marko', 'Jovanovic', 'CITIZEN', true, true),
+    ('33333333-3333-3333-3333-333333333333', 'ivana.petrovic@euprava.rs', 'ivana.petrovic', crypt('Test123!', gen_salt('bf')), 'Ivana', 'Petrovic', 'CITIZEN', true, true),
+    ('44444444-4444-4444-4444-444444444444', 'nikola.mup@euprava.rs', 'nikola.mup', crypt('Test123!', gen_salt('bf')), 'Nikola', 'Stankovic', 'MUP_OFFICER', true, true),
+    ('55555555-5555-5555-5555-555555555555', 'jelena.zzs@euprava.rs', 'jelena.zzs', crypt('Test123!', gen_salt('bf')), 'Jelena', 'Milosevic', 'ZZS_ANALYST', true, true)
+ON CONFLICT (username) DO NOTHING;
+
+INSERT INTO citizens (
+    id, user_id, first_name, last_name, email, jmbg, date_of_birth,
+    phone_number, street, number, city, postal_code, municipality
+)
+VALUES
+    ('aaaaaaa1-aaaa-aaaa-aaaa-aaaaaaaaaaa1', '11111111-1111-1111-1111-111111111111', 'Ana', 'Markovic', 'ana.markovic@euprava.rs', '0101990712345', '1990-01-01', '0601111111', 'Nemanjina', '4', 'Beograd', '11000', 'Savski venac'),
+    ('aaaaaaa2-aaaa-aaaa-aaaa-aaaaaaaaaaa2', '22222222-2222-2222-2222-222222222222', 'Marko', 'Jovanovic', 'marko.jovanovic@euprava.rs', '1205993712345', '1993-05-12', '0602222222', 'Bulevar Kralja Aleksandra', '73', 'Beograd', '11000', 'Vracar'),
+    ('aaaaaaa3-aaaa-aaaa-aaaa-aaaaaaaaaaa3', '33333333-3333-3333-3333-333333333333', 'Ivana', 'Petrovic', 'ivana.petrovic@euprava.rs', '2308995712345', '1995-08-23', '0603333333', 'Cara Dusana', '12', 'Novi Sad', '21000', 'Stari grad')
+ON CONFLICT (jmbg) DO NOTHING;
+
+-- ============================================
+-- SEED MUP SOURCE DATA (traffic violations & crime)
+-- Realistic-ish figures spread across regions and 2026 months so ZZS
+-- period aggregation returns meaningful results.
+-- ============================================
+INSERT INTO mup_traffic_violations (id, violation_type, region, municipality, count, reference_date)
+VALUES
+    (gen_random_uuid(), 'PREKORACENJE_BRZINE', 'Beograd', 'Novi Beograd', 142, '2026-01-18'),
+    (gen_random_uuid(), 'PREKORACENJE_BRZINE', 'Beograd', 'Vozdovac',      98, '2026-02-11'),
+    (gen_random_uuid(), 'VOZNJA_POD_UTICAJEM', 'Beograd', 'Zemun',          37, '2026-02-23'),
+    (gen_random_uuid(), 'NEPROPISNO_PARKIRANJE','Beograd', 'Vracar',       210, '2026-03-05'),
+    (gen_random_uuid(), 'PREKORACENJE_BRZINE', 'Novi Sad', 'Stari grad',    76, '2026-01-27'),
+    (gen_random_uuid(), 'VOZNJA_POD_UTICAJEM', 'Novi Sad', 'Petrovaradin',  21, '2026-03-14'),
+    (gen_random_uuid(), 'PROLAZAK_KROZ_CRVENO','Nis', 'Medijana',           44, '2026-02-08'),
+    (gen_random_uuid(), 'PREKORACENJE_BRZINE', 'Nis', 'Palilula',           59, '2026-03-19'),
+    (gen_random_uuid(), 'NEKORISCENJE_POJASA', 'Kragujevac', 'Stari grad',  33, '2026-01-30');
+
+INSERT INTO mup_crime_records (id, crime_type, region, municipality, count, reference_date)
+VALUES
+    (gen_random_uuid(), 'KRADJA', 'Beograd', 'Novi Beograd', 64, '2026-01-20'),
+    (gen_random_uuid(), 'KRADJA', 'Beograd', 'Zemun',        41, '2026-02-16'),
+    (gen_random_uuid(), 'RAZBOJNISTVO', 'Beograd', 'Vracar',  9, '2026-03-02'),
+    (gen_random_uuid(), 'PREVARA', 'Novi Sad', 'Stari grad', 27, '2026-02-05'),
+    (gen_random_uuid(), 'KRADJA', 'Novi Sad', 'Petrovaradin',18, '2026-03-11'),
+    (gen_random_uuid(), 'NASILJE_U_PORODICI', 'Nis', 'Medijana', 15, '2026-01-25'),
+    (gen_random_uuid(), 'KRADJA', 'Nis', 'Palilula',         22, '2026-03-21');
 
 COMMIT;
