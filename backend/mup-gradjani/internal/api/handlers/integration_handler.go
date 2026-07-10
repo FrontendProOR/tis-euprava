@@ -103,6 +103,26 @@ type receiveReportDTO struct {
 	Content string `json:"content"`
 }
 
+// ListZZSReports lets a MUP officer view all reports received from ZZS.
+func ListZZSReports(svc *service.ZZSReportService) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+		if r.Header.Get(AuthHeaderRole) != "MUP_OFFICER" {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		list, err := svc.List()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, list)
+	}
+}
+
 // ReceiveZZSReport accepts a final report pushed by the ZZS service (UC 7).
 func ReceiveZZSReport(svc *service.ZZSReportService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

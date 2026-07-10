@@ -1,0 +1,131 @@
+/* Report visualization — categorical palette validated via dataviz skill.
+   Light surface (#fcfcfb); the app renders light, so no OS-dark flip. */
+.report-view {
+  --viz-1: #2a78d6;
+  --viz-2: #1baf7a;
+  --viz-3: #eda100;
+  --viz-4: #008300;
+  --viz-5: #4a3aa7;
+  --viz-6: #e34948;
+  --viz-7: #e87ba4;
+  --viz-8: #eb6834;
+  --viz-surface: #fcfcfb;
+  --viz-ink: #0b0b0b;
+  --viz-ink-2: #52514e;
+  --viz-muted: #898781;
+  --viz-grid: #e6e5df;
+  color: var(--viz-ink);
+}
+
+.report-header h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.report-meta {
+  color: var(--viz-ink-2);
+  font-size: 13px;
+  margin-top: 4px;
+}
+.report-narrative {
+  margin: 14px 0 18px;
+  color: var(--viz-ink-2);
+  line-height: 1.5;
+}
+
+.report-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.report-kpi {
+  border: 1px solid var(--viz-grid);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: var(--viz-surface);
+}
+.report-kpi .kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.report-kpi .kpi-label {
+  color: var(--viz-ink-2);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.report-section {
+  margin-bottom: 26px;
+}
+.report-section h4 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.pie-wrap {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pie-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 220px;
+}
+.pie-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.pie-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.pie-legend-label {
+  flex: 1;
+  color: var(--viz-ink);
+}
+.pie-legend-value {
+  color: var(--viz-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pie-legend-pct {
+  color: var(--viz-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+  text-align: right;
+}
+
+.bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 640px;
+}
+.bar-row-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+.bar-row-value {
+  color: var(--viz-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.bar-track {
+  height: 12px;
+  background: var(--viz-grid);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  background: var(--viz-1);
+  border-radius: 6px;
+}

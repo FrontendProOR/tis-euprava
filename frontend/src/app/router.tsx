@@ -13,6 +13,7 @@ import Payments from '../pages/Payments'
 import Certificates from '../pages/Certificates'
 import RequestDetails from '../pages/RequestDetails'
 import Offenses from '../pages/Offenses'
+import MupReports from '../pages/MupReports'
 
 // ZZS pages
 import ZZSHomePage from '../admin/pages/ZZSHomePage'
@@ -38,6 +39,7 @@ export const router = createBrowserRouter([
           { path: 'requests/:id', element: <RequestDetails /> },
           { path: 'appointments', element: <Appointments /> },
           { path: 'offenses', element: <Offenses /> },
+          { path: 'mup-reports', element: <MupReports /> },
           { path: 'payments', element: <Payments /> },
           { path: 'certificates', element: <Certificates /> },
           { path: 'zzs', element: <ZZSHomePage /> },

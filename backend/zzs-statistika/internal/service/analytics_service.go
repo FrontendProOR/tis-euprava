@@ -165,9 +165,8 @@ func (s *AnalyticsService) RunTrafficSafetyAnalytics(executedBy string, periodFr
 	if err != nil {
 		return nil, nil, err
 	}
-	if len(records) == 0 {
-		return nil, nil, ErrNoViolationData
-	}
+	// Empty data is not an error: create a run with zero totals, consistent with the
+	// crime/residence analyses. Meaningful results require data imported from MUP first.
 
 	run := &domain.AnalyticsRun{
 		ID:         uuid.NewString(),
@@ -499,19 +498,3 @@ func (s *AnalyticsService) BuildDashboard() (*domain.DashboardView, error) {
 	}, nil
 }
 
-func (s *AnalyticsService) buildReportContent(reportType domain.ReportType, sourceID string) string {
-	now := time.Now().UTC().Format(time.RFC3339)
-
-	switch reportType {
-	case domain.ReportSurveyAnalysis:
-		return fmt.Sprintf("Survey analysis report\nSourceID: %s\nGeneratedAt: %s", sourceID, now)
-	case domain.ReportTrafficSafety:
-		return fmt.Sprintf("Traffic safety report\nSourceID: %s\nGeneratedAt: %s", sourceID, now)
-	case domain.ReportCrimeStatistics:
-		return fmt.Sprintf("Crime statistics report\nSourceID: %s\nGeneratedAt: %s", sourceID, now)
-	case domain.ReportResidenceStatistics:
-		return fmt.Sprintf("Residence statistics report\nSourceID: %s\nGeneratedAt: %s", sourceID, now)
-	default:
-		return fmt.Sprintf("Generic analytics report\nSourceID: %s\nGeneratedAt: %s", sourceID, now)
-	}
-}

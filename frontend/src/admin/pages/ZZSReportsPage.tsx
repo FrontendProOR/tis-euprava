@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ZZSApi, type AnalyticsRun, type Report, type AggregationResult } from '../../api/zzs.api'
+import ReportView, { parseReportContent } from '../../components/ReportView'
 import '../../styles/dashboard.css'
 
 const fmtDateTime = (v?: string) => (v ? new Date(v).toLocaleString('sr-RS') : '—')
@@ -127,6 +128,9 @@ export default function ZZSReportsPage() {
             <button className="btn btn-secondary" disabled={loading} onClick={() => runOp(() => ZZSApi.runResidenceAnalytics().then(() => undefined), 'Analiza prebivališta završena.', 'Analiza prebivališta nije uspela.')}>Analiza prebivališta</button>
             <button className="btn btn-secondary" disabled={loading} onClick={refresh}>Osveži</button>
           </div>
+          <div className="empty-state-subtext">
+            Analize koriste podatke prethodno preuzete iz MUP-a (stranica „Preuzimanje iz MUP-a"). Ako nema uvezenih podataka, rezultat analize je prazan.
+          </div>
         </div>
       </div>
 
@@ -208,9 +212,11 @@ export default function ZZSReportsPage() {
 
       {selectedReport && (
         <div className="table-container">
-          <div className="table-header"><h2>Sadržaj izveštaja: {selectedReport.title}</h2></div>
-          <div style={{ padding: '18px 20px' }}>
-            <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: 13, margin: 0 }}>{selectedReport.content}</pre>
+          <div className="table-header"><h2>Sadržaj izveštaja</h2></div>
+          <div style={{ padding: '20px 22px' }}>
+            {parseReportContent(selectedReport.content)
+              ? <ReportView doc={parseReportContent(selectedReport.content)!} />
+              : <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: 13, margin: 0 }}>{selectedReport.content}</pre>}
           </div>
         </div>
       )}

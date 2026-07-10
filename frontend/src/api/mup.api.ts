@@ -37,4 +37,7 @@ export const MUPApi = {
   addAggregateOffense: (data: any) => http.post('/api/offenses/aggregate', data),
   addIndividualOffense: (data: any) => http.post('/api/offenses', data),
   payOffense: (id: string) => http.post(`/api/offenses/${id}/pay`),
+
+  // Reports received from ZZS (officer view)
+  listZZSReports: () => http.get('/api/zzs-reports'),
 }

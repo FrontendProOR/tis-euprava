@@ -50,4 +50,7 @@ func RegisterRoutes(
 	mux.Handle("/api/integration/crime", auth(handlers.IntegrationCrime(statsSvc)))
 	mux.Handle("/api/integration/residence", auth(handlers.IntegrationResidence(statsSvc)))
 	mux.Handle("/api/integration/reports", auth(handlers.ReceiveZZSReport(reportSvc)))
+
+	// Officer view of reports received from ZZS.
+	mux.Handle("/api/zzs-reports", auth(handlers.ListZZSReports(reportSvc)))
 }
