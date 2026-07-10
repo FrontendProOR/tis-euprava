@@ -25,7 +25,7 @@ func Certificates(svc *service.CertificateService, citizenSvc *service.CitizenSe
 
 		var list interface{}
 		var err error
-		citizen, citizenErr := citizenSvc.GetByUserID(userID)
+		citizen, citizenErr := citizenSvc.EnsureByUserID(userID)
 		if citizenErr != nil {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
@@ -41,6 +41,11 @@ func Certificates(svc *service.CertificateService, citizenSvc *service.CitizenSe
 
 func CertificateByRequestID(svc *service.CertificateService, reqSvc *service.RequestService, citizenSvc *service.CitizenService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+			return
+		}
+
 		role := r.Header.Get(AuthHeaderRole)
 		userID := r.Header.Get(AuthHeaderUserID)
 		if role != "CITIZEN" {
@@ -57,7 +62,7 @@ func CertificateByRequestID(svc *service.CertificateService, reqSvc *service.Req
 
 		requestID := parts[2]
 
-		citizen, err := citizenSvc.GetByUserID(userID)
+		citizen, err := citizenSvc.EnsureByUserID(userID)
 		if err != nil {
 			writeError(w, http.StatusForbidden, "forbidden")
 			return

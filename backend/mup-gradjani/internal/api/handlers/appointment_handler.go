@@ -35,7 +35,7 @@ func Appointments(svc *service.AppointmentService, citizenSvc *service.CitizenSe
 				return
 			}
 			if role == "CITIZEN" {
-				citizen, err := citizenSvc.GetByUserID(userID)
+				citizen, err := citizenSvc.EnsureByUserID(userID)
 				if err != nil {
 					writeError(w, http.StatusForbidden, "forbidden")
 					return
@@ -60,7 +60,7 @@ func Appointments(svc *service.AppointmentService, citizenSvc *service.CitizenSe
 		case http.MethodGet:
 			citizenID := r.URL.Query().Get("citizenId")
 			if role == "CITIZEN" {
-				citizen, err := citizenSvc.GetByUserID(userID)
+				citizen, err := citizenSvc.EnsureByUserID(userID)
 				if err != nil {
 					writeError(w, http.StatusForbidden, "forbidden")
 					return
@@ -101,6 +101,32 @@ func AppointmentByID(svc *service.AppointmentService, citizenSvc *service.Citize
 
 		switch r.Method {
 		case http.MethodDelete:
+			if role == "CITIZEN" {
+				citizen, err := citizenSvc.EnsureByUserID(userID)
+				if err != nil {
+					writeError(w, http.StatusForbidden, "forbidden")
+					return
+				}
+
+				appt, err := svc.ListByCitizen(citizen.ID)
+				if err != nil {
+					writeError(w, http.StatusInternalServerError, err.Error())
+					return
+				}
+
+				belongsToCitizen := false
+				for _, a := range appt {
+					if a.ID == id {
+						belongsToCitizen = true
+						break
+					}
+				}
+				if !belongsToCitizen {
+					writeError(w, http.StatusForbidden, "forbidden")
+					return
+				}
+			}
+
 			err := svc.Cancel(id)
 			if err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
@@ -126,7 +152,7 @@ func AppointmentByID(svc *service.AppointmentService, citizenSvc *service.Citize
 				return
 			}
 
-			citizen, err := citizenSvc.GetByUserID(userID)
+			citizen, err := citizenSvc.EnsureByUserID(userID)
 			if err != nil {
 				writeError(w, http.StatusForbidden, "forbidden")
 				return

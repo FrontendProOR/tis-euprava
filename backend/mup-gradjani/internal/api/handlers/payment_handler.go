@@ -49,7 +49,7 @@ func Payments(svc *service.PaymentService, citizenSvc *service.CitizenService) h
 			var list interface{}
 			var err error
 			if role == "CITIZEN" {
-				citizen, citizenErr := citizenSvc.GetByUserID(userID)
+				citizen, citizenErr := citizenSvc.EnsureByUserID(userID)
 				if citizenErr != nil {
 					writeError(w, http.StatusForbidden, "forbidden")
 					return

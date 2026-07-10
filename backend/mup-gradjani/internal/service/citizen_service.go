@@ -65,6 +65,17 @@ func (s *CitizenService) GetByUserID(userID string) (*domain.Citizen, error) {
 	return c, nil
 }
 
+func (s *CitizenService) EnsureByUserID(userID string) (*domain.Citizen, error) {
+	c, err := s.repo.EnsureByUserID(userID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrCitizenNotFound
+		}
+		return nil, err
+	}
+	return c, nil
+}
+
 func (s *CitizenService) List() ([]domain.Citizen, error) {
 	return s.repo.List()
 }

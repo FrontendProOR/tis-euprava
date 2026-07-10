@@ -3,6 +3,8 @@ package repository
 import (
 	"database/sql"
 
+	"github.com/google/uuid"
+
 	"tis-euprava/mup-gradjani/internal/domain"
 )
 
@@ -43,8 +45,19 @@ func (r *PostgresCitizenRepository) FindByID(id string) (*domain.Citizen, error)
 	var c domain.Citizen
 
 	query := `
-		SELECT c.id, c.user_id, c.jmbg, u.first_name, u.last_name, c.date_of_birth,
-		       u.email, c.phone_number, c.street, c.number, c.city, c.postal_code, c.municipality, c.created_at
+		SELECT c.id, c.user_id,
+		       COALESCE(c.jmbg, ''),
+		       COALESCE(u.first_name, ''),
+		       COALESCE(u.last_name, ''),
+		       COALESCE(c.date_of_birth, DATE '0001-01-01'),
+		       COALESCE(u.email, ''),
+		       COALESCE(c.phone_number, ''),
+		       COALESCE(c.street, ''),
+		       COALESCE(c.number, ''),
+		       COALESCE(c.city, ''),
+		       COALESCE(c.postal_code, ''),
+		       COALESCE(c.municipality, ''),
+		       c.created_at
 		FROM citizens c
 		JOIN users u ON u.id = c.user_id
 		WHERE c.id = $1
@@ -76,8 +89,19 @@ func (r *PostgresCitizenRepository) FindByUserID(userID string) (*domain.Citizen
 	var c domain.Citizen
 
 	query := `
-		SELECT c.id, c.user_id, c.jmbg, u.first_name, u.last_name, c.date_of_birth,
-		       u.email, c.phone_number, c.street, c.number, c.city, c.postal_code, c.municipality, c.created_at
+		SELECT c.id, c.user_id,
+		       COALESCE(c.jmbg, ''),
+		       COALESCE(u.first_name, ''),
+		       COALESCE(u.last_name, ''),
+		       COALESCE(c.date_of_birth, DATE '0001-01-01'),
+		       COALESCE(u.email, ''),
+		       COALESCE(c.phone_number, ''),
+		       COALESCE(c.street, ''),
+		       COALESCE(c.number, ''),
+		       COALESCE(c.city, ''),
+		       COALESCE(c.postal_code, ''),
+		       COALESCE(c.municipality, ''),
+		       c.created_at
 		FROM citizens c
 		JOIN users u ON u.id = c.user_id
 		WHERE c.user_id = $1
@@ -106,11 +130,55 @@ func (r *PostgresCitizenRepository) FindByUserID(userID string) (*domain.Citizen
 	return &c, nil
 }
 
+func (r *PostgresCitizenRepository) EnsureByUserID(userID string) (*domain.Citizen, error) {
+	if userID == "" {
+		return nil, sql.ErrNoRows
+	}
+
+	var citizenID string
+	err := r.db.QueryRow(`SELECT id FROM citizens WHERE user_id = $1`, userID).Scan(&citizenID)
+	if err == nil {
+		return &domain.Citizen{ID: citizenID, UserID: userID}, nil
+	}
+	if err != sql.ErrNoRows {
+		return nil, err
+	}
+
+	_, err = r.db.Exec(`
+		INSERT INTO citizens (id, user_id, created_at)
+		SELECT $1, u.id, NOW()
+		FROM users u
+		WHERE u.id::text = $2
+		  AND NOT EXISTS (SELECT 1 FROM citizens c WHERE c.user_id = u.id)
+	`, uuid.NewString(), userID)
+	if err != nil {
+		return nil, err
+	}
+
+	err = r.db.QueryRow(`SELECT id FROM citizens WHERE user_id = $1`, userID).Scan(&citizenID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &domain.Citizen{ID: citizenID, UserID: userID}, nil
+}
+
 func (r *PostgresCitizenRepository) FindByJMBG(jmbg string) (*domain.Citizen, error) {
 	var c domain.Citizen
 
-	query := `SELECT c.id, c.user_id, c.jmbg, u.first_name, u.last_name, c.date_of_birth,
-	          u.email, c.phone_number, c.street, c.number, c.city, c.postal_code, c.municipality, c.created_at
+	query := `SELECT c.id, c.user_id,
+	          COALESCE(c.jmbg, ''),
+	          COALESCE(u.first_name, ''),
+	          COALESCE(u.last_name, ''),
+	          COALESCE(c.date_of_birth, DATE '0001-01-01'),
+	          COALESCE(u.email, ''),
+	          COALESCE(c.phone_number, ''),
+	          COALESCE(c.street, ''),
+	          COALESCE(c.number, ''),
+	          COALESCE(c.city, ''),
+	          COALESCE(c.postal_code, ''),
+	          COALESCE(c.municipality, ''),
+	          c.created_at
 	          FROM citizens c
 	          JOIN users u ON u.id = c.user_id
 	          WHERE c.jmbg = $1`
@@ -139,8 +207,19 @@ func (r *PostgresCitizenRepository) FindByJMBG(jmbg string) (*domain.Citizen, er
 
 func (r *PostgresCitizenRepository) List() ([]domain.Citizen, error) {
 	rows, err := r.db.Query(`
-		SELECT c.id, c.user_id, c.jmbg, u.first_name, u.last_name, c.date_of_birth, u.email,
-		       c.phone_number, c.street, c.number, c.city, c.postal_code, c.municipality, c.created_at
+		SELECT c.id, c.user_id,
+		       COALESCE(c.jmbg, ''),
+		       COALESCE(u.first_name, ''),
+		       COALESCE(u.last_name, ''),
+		       COALESCE(c.date_of_birth, DATE '0001-01-01'),
+		       COALESCE(u.email, ''),
+		       COALESCE(c.phone_number, ''),
+		       COALESCE(c.street, ''),
+		       COALESCE(c.number, ''),
+		       COALESCE(c.city, ''),
+		       COALESCE(c.postal_code, ''),
+		       COALESCE(c.municipality, ''),
+		       c.created_at
 		FROM citizens c
 		JOIN users u ON u.id = c.user_id
 		ORDER BY created_at DESC

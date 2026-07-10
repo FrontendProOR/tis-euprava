@@ -45,7 +45,7 @@ func UpdateRequestStatus(svc *service.RequestService, citizenSvc *service.Citize
 				return
 			}
 
-			citizen, err := citizenSvc.GetByUserID(userID)
+			citizen, err := citizenSvc.EnsureByUserID(userID)
 			if err != nil {
 				writeError(w, http.StatusForbidden, "forbidden")
 				return

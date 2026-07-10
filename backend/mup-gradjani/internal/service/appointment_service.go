@@ -71,7 +71,22 @@ func (s *AppointmentService) ListByCitizen(citizenID string) ([]domain.Appointme
 	return s.repo.FindByCitizenID(citizenID)
 }
 
-func (s *AppointmentService) Cancel(id string) error { return s.repo.Delete(id) }
+func (s *AppointmentService) Cancel(id string) error {
+	current, err := s.repo.FindByID(id)
+	if err != nil {
+		return err
+	}
+
+	req, err := s.requests.FindByID(current.RequestID)
+	if err != nil {
+		return errors.New("request not found")
+	}
+	if req.Status == domain.RequestApproved {
+		return errors.New("approved request appointment cannot be canceled")
+	}
+
+	return s.repo.Delete(id)
+}
 
 func (s *AppointmentService) Reschedule(appointmentID, citizenID, policeStation string, dt time.Time) (*domain.Appointment, error) {
 	if dt.Before(time.Now()) {

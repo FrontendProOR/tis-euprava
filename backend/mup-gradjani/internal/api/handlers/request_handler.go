@@ -42,9 +42,13 @@ func Requests(svc *service.RequestService, citizenSvc *service.CitizenService) h
 			}
 
 			if role == "CITIZEN" {
-				citizen, err := citizenSvc.GetByUserID(userID)
+				citizen, err := citizenSvc.EnsureByUserID(userID)
 				if err != nil {
-					writeError(w, http.StatusForbidden, "forbidden")
+					if err == service.ErrCitizenNotFound {
+						writeError(w, http.StatusForbidden, "forbidden: citizen profile not linked to user")
+					} else {
+						writeError(w, http.StatusInternalServerError, err.Error())
+					}
 					return
 				}
 				dto.CitizenID = citizen.ID
@@ -67,9 +71,13 @@ func Requests(svc *service.RequestService, citizenSvc *service.CitizenService) h
 				err  error
 			)
 			if role == "CITIZEN" {
-				citizen, citizenErr := citizenSvc.GetByUserID(userID)
+				citizen, citizenErr := citizenSvc.EnsureByUserID(userID)
 				if citizenErr != nil {
-					writeError(w, http.StatusForbidden, "forbidden")
+					if citizenErr == service.ErrCitizenNotFound {
+						writeError(w, http.StatusForbidden, "forbidden: citizen profile not linked to user")
+					} else {
+						writeError(w, http.StatusInternalServerError, citizenErr.Error())
+					}
 					return
 				}
 				list, err = svc.GetAllByCitizen(citizen.ID)
@@ -110,8 +118,16 @@ func RequestByID(svc *service.RequestService, citizenSvc *service.CitizenService
 		}
 
 		if r.Header.Get(AuthHeaderRole) == "CITIZEN" {
-			citizen, err := citizenSvc.GetByUserID(r.Header.Get(AuthHeaderUserID))
-			if err != nil || req.CitizenID != citizen.ID {
+			citizen, err := citizenSvc.EnsureByUserID(r.Header.Get(AuthHeaderUserID))
+			if err != nil {
+				if err == service.ErrCitizenNotFound {
+					writeError(w, http.StatusForbidden, "forbidden")
+				} else {
+					writeError(w, http.StatusInternalServerError, err.Error())
+				}
+				return
+			}
+			if req.CitizenID != citizen.ID {
 				writeError(w, http.StatusForbidden, "forbidden")
 				return
 			}

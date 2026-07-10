@@ -134,13 +134,7 @@ export default function Requests() {
       setForm({ selectedTypes: [], reason: '', isUrgent: false })
       await refreshWorkflowData()
     } catch (err: any) {
-      const status = err?.response?.status
-      const message = String(err?.response?.data?.error || err?.response?.data || '').toLowerCase()
-      if (status === 403 && message.includes('forbidden')) {
-        setSubmitError('❌ Prvo popunite i sačuvajte sve podatke na stranici "Moj Profil", pa zatim podnesite zahtev. Potrebni su: JMBG, datum rodjenja, telefonski broj, adresa i grad.')
-      } else {
-        setSubmitError(err?.response?.data?.error || err?.message || 'Greška pri podnošenju zahteva')
-      }
+      setSubmitError(err?.response?.data?.error || err?.message || 'Greška pri podnošenju zahteva')
     } finally {
       setSubmitLoading(false)
     }
@@ -149,6 +143,30 @@ export default function Requests() {
   const paymentByRequestId = useMemo(() => Object.fromEntries(payments.map((payment) => [payment.requestId ?? payment.request_id, payment])), [payments])
   const appointmentByRequestId = useMemo(() => Object.fromEntries(appointments.map((appointment) => [appointment.requestId ?? appointment.request_id, appointment])), [appointments])
   const titleCount = useMemo(() => requests.length, [requests])
+  const displayedRequests = useMemo(() => {
+    if (!isOfficer) return requests
+
+    const getPriority = (request: any) => {
+      const payment = paymentByRequestId[request.id]
+      const appointment = appointmentByRequestId[request.id]
+
+      if (canApproveRequest(request, payment, appointment)) return 0
+      if (canRejectRequest(request) && request.status === 'IN_PROCESS') return 1
+      if (canMoveRequestToInProcess(request)) return 2
+      if (request.status === 'APPROVED') return 3
+      if (request.status === 'REJECTED') return 4
+      return 5
+    }
+
+    return [...requests].sort((left, right) => {
+      const priorityDiff = getPriority(left) - getPriority(right)
+      if (priorityDiff !== 0) return priorityDiff
+
+      const leftTime = new Date(left.submittedAt ?? left.submitted_at ?? 0).getTime()
+      const rightTime = new Date(right.submittedAt ?? right.submitted_at ?? 0).getTime()
+      return rightTime - leftTime
+    })
+  }, [requests, isOfficer, paymentByRequestId, appointmentByRequestId])
 
   const handleStatusUpdate = async (requestId: string, status: string) => {
     setStatusLoadingId(requestId + status)
@@ -301,7 +319,7 @@ export default function Requests() {
                 </tr>
               </thead>
               <tbody>
-                {requests.map((r) => (
+                {displayedRequests.map((r) => (
                   <tr key={r.id}>
                     <td>{getRequestDisplayName(r)}</td>
                     <td style={{ maxWidth: '240px' }}>

@@ -372,8 +372,12 @@ export default function Appointments() {
                     <td>
                       {isCitizen && (
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                          <button className="btn btn-secondary btn-sm" onClick={() => handleStartReschedule(a)}>Promeni termin</button>
-                          <button className="btn btn-danger btn-sm" onClick={() => handleCancel(a.id)}>Otkaži</button>
+                          {(requestById[a.requestId ?? a.request_id]?.status === 'IN_PROCESS') && (
+                            <button className="btn btn-secondary btn-sm" onClick={() => handleStartReschedule(a)}>Promeni termin</button>
+                          )}
+                          {(requestById[a.requestId ?? a.request_id]?.status !== 'APPROVED') && (
+                            <button className="btn btn-danger btn-sm" onClick={() => handleCancel(a.id)}>Otkaži</button>
+                          )}
                         </div>
                       )}
                     </td>
