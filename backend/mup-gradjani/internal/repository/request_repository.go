@@ -9,4 +9,5 @@ type RequestRepository interface {
 	FindByID(id string) (*domain.ServiceRequest, error)
 	FindByCitizenID(citizenID string) ([]domain.ServiceRequest, error)
 	UpdateStatus(id string, status domain.RequestStatus) error
+	Delete(id string) error
 }

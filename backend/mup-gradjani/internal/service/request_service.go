@@ -90,6 +90,26 @@ func (s *RequestService) GetByID(id string) (*domain.ServiceRequest, error) {
 	return req, nil
 }
 
+func (s *RequestService) DeleteRequest(id string) error {
+	current, err := s.repo.FindByID(id)
+	if err != nil {
+		return ErrNotFound
+	}
+
+	if current.Status == domain.RequestApproved {
+		return errors.New("approved request cannot be canceled")
+	}
+
+	if err := s.repo.Delete(id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+
+	return nil
+}
+
 // normalizeStatus omogućava da Postman šalje IN_PROGRESS,
 // a da sistem čuva IN_PROCESS (kako je u domenu)
 func normalizeStatus(status string) domain.RequestStatus {

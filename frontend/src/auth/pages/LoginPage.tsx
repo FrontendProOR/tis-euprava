@@ -2,7 +2,6 @@ import React, { useState, useContext } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { AuthContext } from '../context/AuthContext'
 import { SSOApi } from '../../api/sso.api'
-import { MUPApi } from '../../api/mup.api'
 import '../../styles/login.css'
 
 const LoginPage = () => {
@@ -19,18 +18,6 @@ const LoginPage = () => {
     if (typeof data?.message === 'string' && data.message.trim()) return data.message.trim()
     if (typeof err?.message === 'string' && err.message.trim()) return err.message.trim()
     return fallback
-  }
-
-  const isCitizenProfileComplete = (profile: any) => {
-    const address = profile?.address || {}
-    return Boolean(
-      profile?.jmbg &&
-      profile?.date_of_birth &&
-      profile?.phone_number &&
-      address?.street &&
-      address?.number &&
-      address?.city
-    )
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -51,18 +38,7 @@ const LoginPage = () => {
       auth?.switchService(initialService)
       auth?.login(res.user, res.token.accessToken, res.token.refreshToken)
 
-      if (res.user?.role === 'CITIZEN') {
-        try {
-          const profileRes = await MUPApi.getCitizenProfile(res.user.id)
-          if (isCitizenProfileComplete(profileRes.data)) {
-            navigate('/')
-          } else {
-            navigate('/profile')
-          }
-        } catch {
-          navigate('/profile')
-        }
-      } else if (res.user?.role === 'ZZS_ANALYST') {
+      if (res.user?.role === 'ZZS_ANALYST') {
         navigate('/zzs')
       } else {
         navigate('/')

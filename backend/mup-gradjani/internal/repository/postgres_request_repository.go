@@ -175,3 +175,17 @@ func (r *PostgresRequestRepository) UpdateStatus(id string, status domain.Reques
 
 	return nil
 }
+
+func (r *PostgresRequestRepository) Delete(id string) error {
+	res, err := r.db.Exec(`DELETE FROM service_requests WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+
+	affected, err := res.RowsAffected()
+	if err == nil && affected == 0 {
+		return sql.ErrNoRows
+	}
+
+	return nil
+}

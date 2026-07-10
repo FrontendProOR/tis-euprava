@@ -15,6 +15,7 @@ export const MUPApi = {
   listRequests: () => http.get('/api/requests'),
   createRequest: (data: any) => http.post('/api/requests', data),
   getRequest: (id: string) => http.get(`/api/requests/${id}`),
+  deleteRequest: (id: string) => http.delete(`/api/requests/${id}`),
   updateRequestStatus: (id: string, status: string) => http.patch(`/api/requests/${id}/status`, { status }),
 
   // Appointments

@@ -172,13 +172,39 @@ export default function Requests() {
     setStatusLoadingId(requestId + status)
     setError('')
     try {
-      await MUPApi.updateRequestStatus(requestId, status)
+      const response = await MUPApi.updateRequestStatus(requestId, status)
+      const nextProcessedAt = response?.data?.processedAt ?? null
+
+      setRequests((prev) => prev.map((request) => {
+        if (request.id !== requestId) return request
+        return {
+          ...request,
+          status,
+          processedAt: nextProcessedAt ?? request.processedAt,
+          processed_at: nextProcessedAt ?? request.processed_at,
+        }
+      }))
+
       await refreshWorkflowData()
     } catch (err: any) {
       setError(err?.response?.data?.error || err?.message || 'Greška pri promeni statusa')
     } finally {
       setStatusLoadingId('')
     }
+  }
+
+  const handleCitizenCancel = async (requestId: string) => {
+  setStatusLoadingId(requestId + 'DELETE')
+  setError('')
+  try {
+    await MUPApi.deleteRequest(requestId)
+    setRequests((prev) => prev.filter((request) => request.id !== requestId))
+    await refreshWorkflowData()
+  } catch (err: any) {
+    setError(err?.response?.data?.error || err?.message || 'Greška pri otkazivanju zahteva')
+  } finally {
+    setStatusLoadingId('')
+  }
   }
 
   return (
@@ -370,7 +396,7 @@ export default function Requests() {
                       <td>
                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                           {canCitizenRejectRequest(r) && (
-                            <button className="btn btn-danger btn-sm" disabled={statusLoadingId === r.id + 'REJECTED'} onClick={() => handleStatusUpdate(r.id, 'REJECTED')}>
+                            <button className="btn btn-danger btn-sm" disabled={statusLoadingId === r.id + 'DELETE'} onClick={() => handleCitizenCancel(r.id)}>
                               Otkaži
                             </button>
                           )}

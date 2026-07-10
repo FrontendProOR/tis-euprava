@@ -105,6 +105,12 @@ func (r *PostgresCitizenRepository) FindByUserID(userID string) (*domain.Citizen
 		FROM citizens c
 		JOIN users u ON u.id = c.user_id
 		WHERE c.user_id = $1
+		ORDER BY
+			CASE WHEN NULLIF(c.jmbg, '') IS NOT NULL THEN 1 ELSE 0 END DESC,
+			CASE WHEN c.date_of_birth IS NOT NULL THEN 1 ELSE 0 END DESC,
+			CASE WHEN NULLIF(c.city, '') IS NOT NULL THEN 1 ELSE 0 END DESC,
+			c.created_at DESC
+		LIMIT 1
 	`
 
 	err := r.db.QueryRow(query, userID).Scan(
@@ -136,7 +142,17 @@ func (r *PostgresCitizenRepository) EnsureByUserID(userID string) (*domain.Citiz
 	}
 
 	var citizenID string
-	err := r.db.QueryRow(`SELECT id FROM citizens WHERE user_id = $1`, userID).Scan(&citizenID)
+	err := r.db.QueryRow(`
+		SELECT id
+		FROM citizens
+		WHERE user_id = $1
+		ORDER BY
+			CASE WHEN NULLIF(jmbg, '') IS NOT NULL THEN 1 ELSE 0 END DESC,
+			CASE WHEN date_of_birth IS NOT NULL THEN 1 ELSE 0 END DESC,
+			CASE WHEN NULLIF(city, '') IS NOT NULL THEN 1 ELSE 0 END DESC,
+			created_at DESC
+		LIMIT 1
+	`, userID).Scan(&citizenID)
 	if err == nil {
 		return &domain.Citizen{ID: citizenID, UserID: userID}, nil
 	}
@@ -155,7 +171,17 @@ func (r *PostgresCitizenRepository) EnsureByUserID(userID string) (*domain.Citiz
 		return nil, err
 	}
 
-	err = r.db.QueryRow(`SELECT id FROM citizens WHERE user_id = $1`, userID).Scan(&citizenID)
+	err = r.db.QueryRow(`
+		SELECT id
+		FROM citizens
+		WHERE user_id = $1
+		ORDER BY
+			CASE WHEN NULLIF(jmbg, '') IS NOT NULL THEN 1 ELSE 0 END DESC,
+			CASE WHEN date_of_birth IS NOT NULL THEN 1 ELSE 0 END DESC,
+			CASE WHEN NULLIF(city, '') IS NOT NULL THEN 1 ELSE 0 END DESC,
+			created_at DESC
+		LIMIT 1
+	`, userID).Scan(&citizenID)
 	if err != nil {
 		return nil, err
 	}
@@ -207,6 +233,7 @@ func (r *PostgresCitizenRepository) FindByJMBG(jmbg string) (*domain.Citizen, er
 
 func (r *PostgresCitizenRepository) List() ([]domain.Citizen, error) {
 	rows, err := r.db.Query(`
+		SELECT * FROM (
 		SELECT c.id, c.user_id,
 		       COALESCE(c.jmbg, ''),
 		       COALESCE(u.first_name, ''),
@@ -219,9 +246,19 @@ func (r *PostgresCitizenRepository) List() ([]domain.Citizen, error) {
 		       COALESCE(c.city, ''),
 		       COALESCE(c.postal_code, ''),
 		       COALESCE(c.municipality, ''),
-		       c.created_at
+		       c.created_at,
+		       ROW_NUMBER() OVER (
+				PARTITION BY c.user_id
+				ORDER BY
+					CASE WHEN NULLIF(c.jmbg, '') IS NOT NULL THEN 1 ELSE 0 END DESC,
+					CASE WHEN c.date_of_birth IS NOT NULL THEN 1 ELSE 0 END DESC,
+					CASE WHEN NULLIF(c.city, '') IS NOT NULL THEN 1 ELSE 0 END DESC,
+					c.created_at DESC
+			) AS row_rank
 		FROM citizens c
 		JOIN users u ON u.id = c.user_id
+		) ranked_citizens
+		WHERE row_rank = 1
 		ORDER BY created_at DESC
 	`)
 	if err != nil {
@@ -232,7 +269,8 @@ func (r *PostgresCitizenRepository) List() ([]domain.Citizen, error) {
 	out := make([]domain.Citizen, 0)
 	for rows.Next() {
 		var c domain.Citizen
-		if err := rows.Scan(&c.ID, &c.UserID, &c.JMBG, &c.FirstName, &c.LastName, &c.DateOfBirth, &c.Email, &c.PhoneNumber, &c.Address.Street, &c.Address.Number, &c.Address.City, &c.Address.PostalCode, &c.Address.Municipality, &c.CreatedAt); err != nil {
+		var rowRank int
+		if err := rows.Scan(&c.ID, &c.UserID, &c.JMBG, &c.FirstName, &c.LastName, &c.DateOfBirth, &c.Email, &c.PhoneNumber, &c.Address.Street, &c.Address.Number, &c.Address.City, &c.Address.PostalCode, &c.Address.Municipality, &c.CreatedAt, &rowRank); err != nil {
 			return nil, err
 		}
 		out = append(out, c)

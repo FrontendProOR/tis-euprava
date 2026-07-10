@@ -44,12 +44,16 @@ export default function ProfilePage() {
         // Try to load from API first
         const res = await MUPApi.getCitizenProfile(auth.user.id)
         const profile = res.data
+        const rawDateOfBirth = profile?.date_of_birth ? new Date(profile.date_of_birth) : null
+        const dateOfBirth = rawDateOfBirth && rawDateOfBirth.getFullYear() > 1
+          ? rawDateOfBirth.toISOString().slice(0, 10)
+          : ''
         const newData = {
           firstName: profile?.first_name ?? '',
           lastName: profile?.last_name ?? '',
           email: profile?.email ?? '',
           jmbg: profile?.jmbg ?? '',
-          dateOfBirth: profile?.date_of_birth ? new Date(profile.date_of_birth).toISOString().slice(0, 10) : '',
+          dateOfBirth,
           phoneNumber: profile?.phone_number ?? '',
           street: profile?.address?.street ?? '',
           number: profile?.address?.number ?? '',

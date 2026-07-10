@@ -97,10 +97,10 @@ func Requests(svc *service.RequestService, citizenSvc *service.CitizenService) h
 	}
 }
 
-// /api/requests/{id} -> GET
+// /api/requests/{id} -> GET, DELETE
 func RequestByID(svc *service.RequestService, citizenSvc *service.CitizenService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
+		if r.Method != http.MethodGet && r.Method != http.MethodDelete {
 			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
@@ -132,6 +132,26 @@ func RequestByID(svc *service.RequestService, citizenSvc *service.CitizenService
 				return
 			}
 		}
+
+		if r.Method == http.MethodDelete {
+			if r.Header.Get(AuthHeaderRole) != "CITIZEN" {
+				writeError(w, http.StatusForbidden, "forbidden")
+				return
+			}
+
+			if err := svc.DeleteRequest(id); err != nil {
+				if err == service.ErrNotFound {
+					writeError(w, http.StatusNotFound, err.Error())
+				} else {
+					writeError(w, http.StatusBadRequest, err.Error())
+				}
+				return
+			}
+
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
 		writeJSON(w, http.StatusOK, req)
 	}
 }
